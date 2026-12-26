@@ -68,6 +68,22 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: baixar }
 
+  versao:
+    needs: [testes, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: baixar }
+      - name: Publicar o APK em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv baixar/yet.apk Yet.apk
+          gh release create "v$YET_VERSION" Yet.apk --target "$GITHUB_SHA" --title "Yet. $YET_VERSION" --notes "Aplicação Android. Abre o ficheiro no telemóvel e toca em Instalar."
+
   site:
     needs: [testes, apk]
     runs-on: ubuntu-latest
