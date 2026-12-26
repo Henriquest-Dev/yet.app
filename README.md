@@ -25,11 +25,13 @@ npm run dev          # http://localhost:5173
 
 Para ver a demonstração: `npm run build:demo && npx vite preview --outDir dist-demo` e abre `/?demo` (60%), `/?demo=13` (65%) ou `/?demo&tema=escuro`. Os exemplos ficam numa base de dados separada e **não entram** na compilação normal.
 
-## Publicar no GitHub: site e APK
+## Publicar: site e APK
 
-Cada envio para o ramo principal corre `.github/workflows/publicar.yml`: testa, compila o APK e publica o site com o APK dentro. A página «Baixar o Yet.» lê a versão e o tamanho de `baixar/yet.json`, publicado ao lado de `baixar/yet.apk`.
+O site está no Netlify, projecto `yet-app`: https://yet-app.netlify.app. Publica-se a pasta `dist/` com o APK em `baixar/yet.apk` e a ficha `baixar/yet.json` (`{"versao":"1.0.4","bytes":1705901}`, com o tamanho exacto). A página «Baixar o Yet.» lê a versão e o tamanho dessa ficha.
 
-1. **Uma vez:** *Settings → Pages → Source: GitHub Actions*. Depois, em *Actions*, volta a correr o trabalho.
+Cada envio para o ramo principal corre `.github/workflows/publicar.yml`: testa e compila o APK, que fica em *Actions → a execução → Artifacts → apk*. O envio para o Netlify é manual. O selo «Powered by Netlify» tapa botões em ecrãs baixos: desliga-o em *Project configuration → General*.
+
+1. **GitHub Pages (opcional):** *Settings → Pages → Source: GitHub Actions* e a variável `YET_PAGES` com o valor `1`.
 2. **Chave de assinatura:** *Settings → Secrets and variables → Actions → Secrets*, com `YET_KEYSTORE_B64` e `YET_KEYSTORE_PASSWORD`. Sem ela sai um APK de teste, com uma chave diferente de cada vez: o Android recusa instalá-lo por cima do anterior, e desinstalar apaga os registos. Guarda uma cópia: perdê-la impede actualizar a aplicação.
 3. **Contas:** o endereço e a chave pública do Supabase estão em `.env.production`.
 
