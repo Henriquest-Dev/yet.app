@@ -1,5 +1,5 @@
 import { addDays, dayIn, hourIn, isResting, weekday } from './calendar'
-import type { Day, Goal, Plan, Reminder, Rest, Session } from './types'
+import type { Day, Goal, Note, Plan, Reminder, Rest, Session } from './types'
 
 const minutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3))
 /** Um aviso com mais de três horas já não ajuda: fica para o próximo dia. */
@@ -35,6 +35,14 @@ export function dueReminders(input: {
   })
 }
 
+/** Tarefas com hora que acabou de chegar e ainda não foram avisadas. */
+export const dueNotes = (notes: Note[], today: Day, hour: string) =>
+  notes.filter((n) => {
+    if (n.kind !== 'tarefa' || n.doneAt || n.told || n.day !== today || !n.hour) return false
+    const late = minutes(hour) - minutes(n.hour)
+    return late >= 0 && late < WINDOW
+  })
+
 export interface Upcoming {
   at: number
   body: string
@@ -53,6 +61,7 @@ export function upcomingReminders(input: {
   plans: Plan[]
   sessions: Session[]
   rests: Rest[]
+  notes?: Note[]
   today: Day
   tz: string
   now: number
@@ -74,6 +83,10 @@ export function upcomingReminders(input: {
     }
     if (r.snoozedUntil && !started) out.push({ at: Date.parse(r.snoozedUntil), body })
   }
+  // Uma tarefa com hora foi pedida pela pessoa: avisa também em dias de descanso.
+  for (const n of input.notes ?? [])
+    if (n.kind === 'tarefa' && n.day && n.hour && !n.doneAt)
+      out.push({ at: instantOf(n.day, n.hour, tz), body: n.text })
   return out
     .filter((x) => x.at > now)
     .sort((a, b) => a.at - b.at)

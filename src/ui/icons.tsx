@@ -57,6 +57,9 @@ const P = {
   ),
   codigo: <path d="M8 6L2 12L8 18M16 6L22 12L16 18" />,
   lixo: <path d="M4 7H20M9 7V4H15V7M6 7L7 21H17L18 7" />,
+  conversa: (
+    <path d="M12 3.5C6.500 3.500 2.500 6.900 2.500 11.300C2.500 13.700 3.700 15.800 5.600 17.200L4.800 21L9 18.800C10 19 11 19.100 12 19.100C17.500 19.100 21.500 15.700 21.500 11.300S17.500 3.500 12 3.500ZM8 10V12M16 10V12M9.500 14.200C11 15.600 13.500 15.500 15 13.700" />
+  ),
   lua: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4A7 7 0 0 0 20 14.5Z" />,
 } satisfies Record<string, ReactElement>
 export type IconName = keyof typeof P

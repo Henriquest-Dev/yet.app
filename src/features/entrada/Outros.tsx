@@ -22,7 +22,11 @@ const TERMS: [string, string][] = [
   ],
   [
     'O que não fazemos',
-    'Não enviamos os teus registos, a tua voz ou o teu estado emocional a serviços de inteligência artificial, publicidade ou análise.',
+    'Não vendemos dados nem usamos publicidade ou análise. As gravações, fotografias e notas do teu percurso nunca seguem para serviços de inteligência artificial.',
+  ],
+  [
+    'O assistente',
+    'Só funciona se o ligares. O que lhe escreves ou dizes, e um resumo das tuas metas, tarefas e memórias, passa pelo nosso servidor e segue para a OpenRouter, a NVIDIA e a Inworld, que podem guardar as conversas e usá-las para melhorar os serviços delas. O estado emocional só entra no resumo se tiveres ligado o histórico. A conversa fica guardada neste dispositivo e podes apagá-la.',
   ],
   [
     'Com conta',

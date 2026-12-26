@@ -10,6 +10,7 @@ import type {
   GoalKind,
   Measure,
   Mood,
+  Note,
   Plan,
   Profile,
   ProgressEvent,
@@ -601,6 +602,13 @@ export const saveReminder = (goalId: string, change: Partial<Reminder>) =>
           ...change,
         })
   })
+
+// ————— Tarefas soltas e memórias —————
+export const addNote = (kind: Note['kind'], text: string, day: Day | null = null, hour: string | null = null) =>
+  tx(() => insert<Note>('notes', { kind, text, day, hour, doneAt: null, told: false }))
+export const updateNote = (id: string, change: Partial<Note>) => tx(() => patch<Note>('notes', id, change))
+export const finishNote = (id: string, done: boolean) => updateNote(id, { doneAt: done ? nowIso() : null })
+export const deleteNote = (id: string) => tx(() => remove('notes', id))
 
 // ————— Rascunhos —————
 export const saveDraft = (id: string, value: unknown) => db.drafts.put({ id, value, updatedAt: nowIso() })

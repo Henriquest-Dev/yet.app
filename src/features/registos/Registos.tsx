@@ -35,7 +35,7 @@ import { NotFound } from '../entrada/Outros'
 
 export function Criar() {
   return (
-    <Screen area>
+    <Screen top="Juntar" back="/hoje">
       <Title>O que queres guardar?</Title>
       <p className={css.text} style={{ margin: '14px 0 20px' }}>
         Escolhe uma meta ou junta algo ao teu percurso.

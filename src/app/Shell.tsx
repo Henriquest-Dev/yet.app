@@ -7,8 +7,8 @@ import { Icon } from '@/ui/icons'
 import { Button, css, LinkButton, Screen, Title } from '@/ui/kit'
 import { ToastProvider, useToast } from '@/ui/toast'
 import { addMinutes, hourIn, nowIso } from '@/domain/calendar'
-import { dueReminders, upcomingReminders } from '@/domain/reminding'
-import { saveReminder } from '@/data/repo'
+import { dueNotes, dueReminders, upcomingReminders } from '@/domain/reminding'
+import { finishNote, saveReminder, updateNote } from '@/data/repo'
 import { darkBars, NATIVE, noticePermission, planNotices } from '@/platform/native'
 import { requestSync } from '@/cloud/state'
 
@@ -47,7 +47,8 @@ function FloatingNav() {
   const { pathname } = useLocation()
   const { profile } = useData()
   const i = AREAS.findIndex((a) => a.path === pathname)
-  if (i < 0 || !profile.onboarded) return null
+  // A conversa ocupa o ecrã todo: a barra dá lugar ao campo de escrita.
+  if (i < 0 || !profile.onboarded || pathname === '/assistente') return null
   return (
     <nav className={css.nav} aria-label="Áreas principais" style={{ '--nav-x': `${10 + i * 20}%` } as CSSProperties}>
       <div className={css.navBar} />
@@ -113,10 +114,27 @@ function Background() {
     pathname.startsWith('/sessao') || pathname.startsWith('/registos/novo') || pathname.startsWith('/ponto-de-partida')
   useEffect(() => {
     if (busy) return
+    const tell = async (tag: string, body: string, action: { label: string; run: () => void }) => {
+      if (document.visibilityState !== 'hidden' || !('Notification' in window) || Notification.permission !== 'granted')
+        return show(body, action)
+      const reg = await navigator.serviceWorker?.getRegistration()
+      if (reg)
+        await reg.showNotification('Yet.', {
+          body,
+          icon: import.meta.env.BASE_URL + 'icons/icon-192.png',
+          tag,
+          data: { url: '/hoje' },
+        })
+      else new Notification('Yet.', { body })
+    }
     const check = async () => {
       // No Android com avisos activos, é o próprio telemóvel que os dá.
       if (NATIVE && (await noticePermission()) === 'granted') return
       const x = latest.current
+      for (const n of dueNotes(x.notes, x.today, hourIn(x.profile.tz))) {
+        await updateNote(n.id, { told: true })
+        await tell(n.id, n.text, { label: 'Feito', run: () => void finishNote(n.id, true) })
+      }
       for (const r of dueReminders({ ...x, hour: hourIn(x.profile.tz), now: nowIso() })) {
         const goal = x.goals.find((g) => g.id === r.goalId)
         if (!goal) continue
@@ -124,25 +142,10 @@ function Background() {
         await saveReminder(goal.id, { lastDay: x.today, snoozedUntil: null })
         const minutes = x.plans.find((p) => p.goalId === goal.id)?.minutes ?? 10
         const body = `${goal.title}. ${minutes} minutos, quando quiseres.`
-        if (
-          document.visibilityState === 'hidden' &&
-          'Notification' in window &&
-          Notification.permission === 'granted'
-        ) {
-          const reg = await navigator.serviceWorker?.getRegistration()
-          if (reg)
-            await reg.showNotification('Yet.', {
-              body,
-              icon: import.meta.env.BASE_URL + 'icons/icon-192.png',
-              tag: goal.id,
-              data: { url: '/hoje' },
-            })
-          else new Notification('Yet.', { body })
-        } else
-          show(body, {
-            label: 'Adiar 30 min',
-            run: () => void saveReminder(goal.id, { snoozedUntil: addMinutes(nowIso(), 30) }),
-          })
+        await tell(goal.id, body, {
+          label: 'Adiar 30 min',
+          run: () => void saveReminder(goal.id, { snoozedUntil: addMinutes(nowIso(), 30) }),
+        })
       }
     }
     void check().catch(() => {})
@@ -160,7 +163,7 @@ function Background() {
     // Voltar à aplicação renova a quinzena de avisos.
     document.addEventListener('visibilitychange', plan)
     return () => document.removeEventListener('visibilitychange', plan)
-  }, [d.reminders, d.goals, d.plans, d.sessions, d.rests, d.today, d.profile.tz])
+  }, [d.reminders, d.notes, d.goals, d.plans, d.sessions, d.rests, d.today, d.profile.tz])
 
   useEffect(() => void requestSync(), [d.pending])
   useEffect(() => {

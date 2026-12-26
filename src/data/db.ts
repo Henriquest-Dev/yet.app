@@ -3,6 +3,7 @@ import type {
   Draft,
   Goal,
   MoodDay,
+  Note,
   OutboxItem,
   Plan,
   Profile,
@@ -33,6 +34,7 @@ export class YetDb extends Dexie {
   ratings!: EntityTable<SkillRating, 'id'>
   rests!: EntityTable<Rest, 'id'>
   reminders!: EntityTable<Reminder, 'id'>
+  notes!: EntityTable<Note, 'id'>
   drafts!: EntityTable<Draft, 'id'>
   outbox!: EntityTable<OutboxItem, 'id'>
 
@@ -56,6 +58,7 @@ export class YetDb extends Dexie {
       drafts: 'id',
       outbox: 'id, state',
     })
+    this.version(2).stores({ notes: 'id, kind' })
   }
 }
 
@@ -74,6 +77,7 @@ export const SYNCED = [
   'ratings',
   'rests',
   'reminders',
+  'notes',
 ] as const
 export type SyncedTable = (typeof SYNCED)[number]
 

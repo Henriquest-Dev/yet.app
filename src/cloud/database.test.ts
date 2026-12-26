@@ -24,7 +24,7 @@ const save = (who: string, table: string, id: string, doc: object | null, at = '
 beforeAll(async () => {
   pg = new PGlite()
   await pg.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; create schema storage;
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.sub', true), '')::uuid $$;
@@ -46,7 +46,7 @@ describe('base de dados', () => {
     const { rows } = await pg.query<{ n: number }>(
       `select count(*)::int n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity`,
     )
-    expect(rows[0]!.n).toBe(13)
+    expect(rows[0]!.n).toBe(15)
   })
   it('uma conta nunca lê nem escreve os dados de outra', async () => {
     await save(A, 'goals', 'g1', { title: 'Só meu' })
@@ -79,6 +79,13 @@ describe('base de dados', () => {
     )
     expect(await as(B, 'select * from storage.objects')).toHaveLength(0)
     expect(await as(null, 'select * from storage.objects')).toHaveLength(0)
+  })
+  it('o limite do assistente conta por pessoa e só o servidor lhe toca', async () => {
+    const take = async (who: string) =>
+      (await pg.query<{ ok: boolean }>(`select public.ai_take($1, 'texto', 2) ok`, [who])).rows[0]!.ok
+    expect([await take(A), await take(A), await take(A), await take(B)]).toEqual([true, true, false, true])
+    await expect(as(A, 'select * from public.ai_usage')).rejects.toThrow(/permission denied/)
+    await expect(as(A, `select public.ai_take('${A}', 'texto', 99)`)).rejects.toThrow(/permission denied/)
   })
   it('eliminar a conta leva todas as linhas dela e só dela', async () => {
     await save(B, 'goals', 'b1', { title: 'fica' })

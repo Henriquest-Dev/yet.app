@@ -35,6 +35,8 @@ export interface Profile extends Entity {
   /** Ausência já apresentada. Impede que a mesma pausa abra a retoma duas vezes. */
   returnShownFor: string | null
   returnShownDay: Day | null
+  /** A pessoa ligou o assistente e sabe que as mensagens saem do dispositivo. */
+  assistant?: boolean
 }
 
 export type GoalKind = 'ingles' | 'escrita' | 'leitura' | 'programacao' | 'projecto' | 'livre'
@@ -195,6 +197,17 @@ export interface Reminder extends Entity {
   daily: boolean
   snoozedUntil: string | null
   lastDay: Day | null
+}
+
+/** Uma tarefa solta ou uma coisa que o assistente deve lembrar. */
+export interface Note extends Entity {
+  kind: 'tarefa' | 'memoria'
+  text: string
+  day: Day | null
+  hour: string | null
+  doneAt: string | null
+  /** O aviso desta hora já foi dado. */
+  told: boolean
 }
 
 export interface Draft {

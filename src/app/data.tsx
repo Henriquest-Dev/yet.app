@@ -10,6 +10,7 @@ import type {
   Day,
   Goal,
   MoodDay,
+  Note,
   Plan,
   Profile,
   ProgressEvent,
@@ -37,6 +38,7 @@ export interface Data {
   ratings: SkillRating[]
   rests: Rest[]
   reminders: Reminder[]
+  notes: Note[]
   pending: number
   today: Day
 }
@@ -83,6 +85,7 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
         ratings,
         rests,
         reminders,
+        notes,
         pending,
       ] = await Promise.all([
         getProfile(),
@@ -98,10 +101,14 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
         db.ratings.toArray(),
         db.rests.toArray(),
         db.reminders.toArray(),
+        db.notes.toArray(),
         db.outbox.count(),
       ])
       goals.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
       steps.sort((a, b) => a.order - b.order)
+      // Primeiro o que tem data, por ordem; depois o resto.
+      const when = (n: Note) => `${n.day ?? '9999'}${n.hour ?? '99:99'}${n.createdAt}`
+      notes.sort((a, b) => when(a).localeCompare(when(b)))
       records.sort((a, b) => b.at.localeCompare(a.at))
       moods.sort((a, b) => b.day.localeCompare(a.day))
       return {
@@ -120,6 +127,7 @@ export function DataProvider({ children, fallback }: { children: ReactNode; fall
         ratings,
         rests,
         reminders,
+        notes,
         pending,
       }
     } catch (e) {

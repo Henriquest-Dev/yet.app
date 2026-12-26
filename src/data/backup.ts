@@ -78,6 +78,13 @@ const shapes = {
     on: z.boolean(),
     daily: z.boolean(),
   }),
+  notes: entity.extend({
+    kind: z.enum(['tarefa', 'memoria']),
+    text: z.string(),
+    day: day.nullable(),
+    hour: z.string().nullable(),
+    doneAt: z.string().nullable(),
+  }),
 }
 const schema = z.object({
   app: z.literal('yet'),
@@ -85,7 +92,10 @@ const schema = z.object({
   exportadoEm: z.string(),
   anexos: z.array(z.object({ id, mime: z.string(), ficheiro: z.string() })),
   dados: z.object(
-    Object.fromEntries(SYNCED.map((t) => [t, z.array(shapes[t])])) as {
+    // As cópias antigas ainda não têm tarefas.
+    Object.fromEntries(
+      SYNCED.map((t) => [t, t === 'notes' ? z.array(shapes[t]).default([]) : z.array(shapes[t])]),
+    ) as unknown as {
       [K in SyncedTable]: z.ZodArray<(typeof shapes)[K]>
     },
   ),

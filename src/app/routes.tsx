@@ -10,6 +10,7 @@ import { EstadoDiario, TempoHoje } from '@/features/hoje/Estado'
 import { DetalheMeta, EditarMeta, MetaAlcancada, Metas } from '@/features/metas/Metas'
 import Sessao from '@/features/sessao/Sessao'
 import { Criar, DetalheRegisto, NovoRegisto } from '@/features/registos/Registos'
+import { Assistente } from '@/features/assistente/Assistente'
 import Evolucao, {
   Comparar,
   Competencias,
@@ -36,7 +37,7 @@ import { Permissoes } from '@/features/perfil/Permissoes'
 export const AREAS: { path: string; name: string; icon: IconName }[] = [
   { path: '/hoje', name: 'Hoje', icon: 'casa' },
   { path: '/metas', name: 'Metas', icon: 'alvo' },
-  { path: '/criar', name: 'Criar', icon: 'mais' },
+  { path: '/assistente', name: 'Falar', icon: 'conversa' },
   { path: '/evolucao', name: 'Evolução', icon: 'barras' },
   { path: '/perfil', name: 'Perfil', icon: 'pessoa' },
 ]
@@ -62,6 +63,7 @@ export const ROUTES: { path: string; page: ReactNode; open?: boolean }[] = [
   { path: '/metas/:id/editar', page: <EditarMeta /> },
   { path: '/metas/:id/alcancada', page: <MetaAlcancada /> },
   { path: '/sessao/:id', page: <Sessao /> },
+  { path: '/assistente', page: <Assistente /> },
   { path: '/criar', page: <Criar /> },
   { path: '/registos/novo', page: <NovoRegisto /> },
   { path: '/registos/:id', page: <DetalheRegisto /> },

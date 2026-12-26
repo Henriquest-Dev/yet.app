@@ -360,6 +360,14 @@ export function Privacidade() {
         />
         <Row icon="estrela" title="Histórico do estado" sub={keepText} onClick={() => setOpen('estado')} />
         <Row icon="microfone" title="Permissões" sub="Notificações e microfone" to="/permissoes" />
+        {profile.assistant && (
+          <Row
+            icon="conversa"
+            title="Assistente ligado"
+            sub="Toca para desligar. Deixa de receber mensagens tuas."
+            onClick={() => void attempt(() => saveProfile({ assistant: false }), 'Assistente desligado.')}
+          />
+        )}
         {remote && <SyncRow />}
       </Group>
       <Group title="Levar ou apagar">

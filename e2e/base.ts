@@ -48,6 +48,7 @@ export const PAGES = [
   '/metas/nova',
   '/metas/ingles',
   '/metas/ingles/editar',
+  '/assistente',
   '/criar',
   '/registos/novo',
   '/registos/novo?tipo=foto',

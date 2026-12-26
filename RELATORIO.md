@@ -78,3 +78,15 @@ As secções são as do documento principal.
 | F30 | §8 e §11, 49, 55 | Instalar, uso sem rede | Abre sem rede; versão nova espera | E2E sem rede e de actualização. A instalação num telemóvel real não foi experimentada | Validada |
 | F31 | §8 e §10, 47, 50–52 | Privacidade, Eliminar, Restaurar | Exportar, restaurar e eliminar | E2E «exporta, apaga tudo e restaura»; isolamento entre contas em Postgres. Eliminar a conta no servidor depende de configuração | Validada |
 | F32 | §4 e §11, 58–59 | Todos | Mesmas acções em qualquer tamanho | E2E em 320, 390, 430, 768, 1024 e 1440 px. Passar dados entre aparelhos sozinho depende de configuração | Validada |
+
+## Assistente
+
+| O quê | Estado |
+|---|---|
+| Regras, acções, contexto e voz | Testes automáticos passam (72 no total, com os anteriores) |
+| Percursos no navegador | 51 passam, com a conta e o servidor imitados no assistente |
+| Conversa e acções com os modelos verdadeiros | Validado com o código das funções a correr localmente |
+| Voz: microfone, transcrição, resposta e nova escuta | Validado com fala sintética; a qualidade com voz humana está por experimentar |
+| Funções no Supabase | Publicadas; à espera do segredo `OPENROUTER_API_KEY` |
+| `nemotron-3-ultra` e `nemotron-3.5-decision` | Em baixo na NVIDIA a 26/12/2026; a reserva automática assume |
+| Voz em Android e iPhone reais | Por experimentar |
