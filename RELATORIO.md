@@ -27,7 +27,7 @@ As migrações correram num Postgres embebido (PGlite), com uma imitação míni
 
 ## O que não foi verificado
 
-- Entrar, criar conta, códigos por email, Google, anexos na nuvem e a função que elimina a conta, num projecto Supabase real.
+- Emails de confirmação e de recuperação, e entrada com Google. O resto das contas foi provado no projecto Supabase real.
 - iPhone, Safari e Firefox, e telemóveis reais (microfone, câmara, instalação).
 - Leitores de ecrã com pessoas.
 - O texto de termos e privacidade, por um jurista.
