@@ -31,7 +31,7 @@ Cada envio para o ramo principal corre `.github/workflows/publicar.yml`: testa, 
 
 1. **Uma vez:** *Settings → Pages → Source: GitHub Actions*. Depois, em *Actions*, volta a correr o trabalho.
 2. **Chave de assinatura:** *Settings → Secrets and variables → Actions → Secrets*, com `YET_KEYSTORE_B64` e `YET_KEYSTORE_PASSWORD`. Sem ela sai um APK de teste, com uma chave diferente de cada vez: o Android recusa instalá-lo por cima do anterior, e desinstalar apaga os registos. Guarda uma cópia: perdê-la impede actualizar a aplicação.
-3. **Contas:** no separador *Variables*, `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+3. **Contas:** o endereço e a chave pública do Supabase estão em `.env.production`.
 
 Para criar outra chave: `keytool -genkeypair -keystore yet.keystore -alias yet -keyalg RSA -keysize 4096 -validity 10000` e `base64 -w0 yet.keystore`.
 
@@ -51,7 +51,16 @@ O APK pede acesso ao microfone e às notificações só quando a pessoa toca. Os
 
 Todas as rotas têm de devolver `index.html`. Sem isso, abrir directamente `/hoje` dá erro 404 na primeira visita. Se o site ficar numa pasta, compila com `VITE_BASE=/pasta/`.
 
-## Contas e sincronização (opcional)
+## Estado do Supabase
+
+O projecto do Yet. já tem as tabelas, o espaço privado de ficheiros e a função que elimina contas. Falta, no painel do Supabase:
+
+- **Para testar já:** *Authentication → Sign In / Providers → Email*, desliga «Confirm email». Quem cria conta entra logo.
+- **Antes de lançar:** volta a ligar a confirmação, configura um servidor de email próprio (*Authentication → Emails → SMTP Settings*) e usa `{{ .Token }}` nos modelos «Confirm signup» e «Reset password». Sem servidor próprio, o Supabase só envia emails a membros da equipa, e recuperar a palavra-passe não funciona para as outras pessoas.
+
+Para compilar sem contas, passa `VITE_SUPABASE_URL=` e `VITE_SUPABASE_ANON_KEY=` vazias.
+
+## Ligar outro projecto Supabase
 
 Sem configuração, tudo fica no dispositivo. As páginas de conta mostram os campos e avisam que as contas abrem em breve. Para ligar:
 
@@ -60,7 +69,7 @@ Sem configuração, tudo fica no dispositivo. As páginas de conta mostram os ca
 3. Publica a função que elimina contas: `npx supabase functions deploy delete-account`. Define `YET_ORIGIN` com o teu endereço: `npx supabase secrets set YET_ORIGIN=https://o-teu-dominio`.
 4. Em *Authentication → Email Templates*, usa `{{ .Token }}` em «Confirm signup» e «Reset password», porque a aplicação pede um código e não uma ligação.
 5. Em *Authentication → URL Configuration*, põe o teu endereço.
-6. Copia `.env.example` para `.env.local`, preenche o endereço e a chave **pública**, e volta a compilar.
+6. Muda o endereço e a chave **pública** em `.env.production` e volta a compilar.
 7. Google: activa o fornecedor no painel e só depois põe `VITE_SUPABASE_GOOGLE=1`.
 
 A chave `service_role` nunca entra neste repositório nem nas variáveis `VITE_`. Só a função no servidor a usa, e o Supabase fornece-a automaticamente.

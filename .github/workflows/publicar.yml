@@ -13,10 +13,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Endereço e chave PÚBLICA do Supabase. Ficam em Settings > Secrets and variables > Actions > Variables.
-  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-  VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-  VITE_SUPABASE_GOOGLE: ${{ vars.VITE_SUPABASE_GOOGLE }}
   YET_VERSION: 1.0.${{ github.run_number }}
   YET_BUILD: ${{ github.run_number }}
 

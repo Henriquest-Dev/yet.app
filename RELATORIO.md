@@ -47,7 +47,7 @@ As secções são as do documento principal.
 | ID | Secção consultada | Ecrã | Resultado esperado | Evidência | Estado |
 |---|---|---|---|---|---|
 | F01 | §5, ecrãs 01–09 | Boas-vindas, Passo 1 a 4 | Começar sem conta e recuperar o ponto guardado | E2E «primeira entrada, reabrir sem rede»; teste de ecrã com meta livre | Validada |
-| F02 | §5 e §10, 03–08, 56 | Entrar, Nova conta, Recuperar, Juntar dados | Entrar, recuperar e importar sem apagar | Importação testada em memória; sem configuração os campos avisam que as contas abrem em breve. Entrar, código por email e Google não foram experimentados num servidor | Dependente de configuração |
+| F02 | §5 e §10, 03–08, 56 | Entrar, Nova conta, Recuperar, Juntar dados | Entrar, recuperar e importar sem apagar | No Supabase real: palavra-passe errada recusada, entrar, juntar dados, sincronizar entre dois aparelhos, ficheiros privados e eliminar a conta. Por provar: email de confirmação e de recuperação, que dependem do servidor de email | Validada, menos os emails |
 | F03 | §5 e §9, 10–11 | Define a meta, Nas tuas palavras | Texto livre editável, motivo e sinal opcionais | E2E «um prazo que não cabe» escreve a frase; meta livre criada no teste de ecrã | Validada |
 | F04 | §5 e §7, 11 | Define a meta | Medir de várias formas; metas abertas sem percentagem | Testes de progresso, validação e mudança de unidade | Validada |
 | F05 | §5 e §6, 12–13 | Quando tens tempo?, O teu plano | Plano semanal; prazo inviável dá opções | E2E «um prazo que não cabe dá opções, e a pessoa pode manter» | Validada |

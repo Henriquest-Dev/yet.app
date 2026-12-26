@@ -20,6 +20,8 @@ function say(e: { message?: string; code?: string; status?: number } | null | un
   if (m.includes('not confirmed')) return 'Confirma primeiro o teu email com o código que enviámos.'
   if (m.includes('already registered') || m.includes('user_already_exists'))
     return 'Já existe uma conta com este email. Experimenta entrar.'
+  if (m.includes('not authorized') || m.includes('not_authorized') || m.includes('sending confirmation'))
+    return 'Ainda não conseguimos enviar emails para este endereço. Tenta outra vez mais tarde.'
   if (m.includes('expired') || m.includes('otp') || m.includes('token'))
     return 'Este código não está certo ou já expirou. Pede um novo.'
   if (m.includes('weak') || m.includes('password')) return 'Escolhe uma palavra-passe diferente e mais forte.'
