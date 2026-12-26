@@ -1,0 +1,30 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { RouterProvider } from 'react-router'
+import { registerSW } from 'virtual:pwa-register'
+import '@/ui/theme.css'
+import '@/platform/install'
+import { makeRouter } from '@/app/router'
+import { THEME_KEY } from '@/app/Shell'
+
+async function start() {
+  try {
+    document.documentElement.dataset.theme = localStorage.getItem(THEME_KEY) ?? 'claro'
+  } catch {
+    document.documentElement.dataset.theme = 'claro'
+  }
+  // Os exemplos só existem na compilação de demonstração e ficam numa base de dados à parte.
+  if (import.meta.env.VITE_DEMO) await (await import('@/data/demo')).openDemo()
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <RouterProvider router={makeRouter()} />
+    </StrictMode>,
+  )
+  const update = registerSW({
+    onNeedRefresh() {
+      window.yetUpdate = () => void update(true)
+      dispatchEvent(new Event('yet:actualizar'))
+    },
+  })
+}
+void start()

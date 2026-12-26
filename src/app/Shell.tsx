@@ -1,0 +1,205 @@
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Link, Navigate, Outlet, ScrollRestoration, useLocation, useNavigate, useRouteError } from 'react-router'
+import { DataProvider, useData } from './data'
+import { AREAS } from './routes'
+import { BrandLogo } from '@/ui/brand'
+import { Icon } from '@/ui/icons'
+import { Button, css, LinkButton, Screen, Title } from '@/ui/kit'
+import { ToastProvider, useToast } from '@/ui/toast'
+import { addMinutes, hourIn, nowIso } from '@/domain/calendar'
+import { dueReminders } from '@/domain/reminding'
+import { saveReminder } from '@/data/repo'
+import { requestSync } from '@/cloud/state'
+
+export function Shell() {
+  return (
+    <ToastProvider>
+      <DataProvider fallback={<Loading />}>
+        <a
+          className="saltar"
+          href="#conteudo"
+          onClick={(e) => {
+            e.preventDefault()
+            document.getElementById('conteudo')?.focus()
+          }}
+        >
+          Saltar para o conteúdo
+        </a>
+        <Appearance />
+        <Background />
+        <Outlet />
+        <FloatingNav />
+        <ScrollRestoration getKey={(l) => (AREAS.some((a) => a.path === l.pathname) ? l.pathname : l.key)} />
+      </DataProvider>
+    </ToastProvider>
+  )
+}
+
+const Loading = () => (
+  <div role="status" aria-label="A abrir o Yet." style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center' }}>
+    <BrandLogo width={96} />
+  </div>
+)
+
+/** Uma única barra, sempre montada: o círculo desliza de uma área para a outra. */
+function FloatingNav() {
+  const { pathname } = useLocation()
+  const { profile } = useData()
+  const i = AREAS.findIndex((a) => a.path === pathname)
+  if (i < 0 || !profile.onboarded) return null
+  return (
+    <nav className={css.nav} aria-label="Áreas principais" style={{ '--nav-x': `${10 + i * 20}%` } as CSSProperties}>
+      <div className={css.navBar} />
+      <div className={css.navBall} />
+      <ul>
+        {AREAS.map((a, n) => (
+          <li key={a.path}>
+            <Link to={a.path} aria-current={n === i ? 'page' : undefined}>
+              <Icon name={a.icon} />
+              <span>{a.name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** Sem uma primeira meta, as páginas privadas levam às boas-vindas. */
+export function Private({ children }: { children: ReactNode }) {
+  return useData().profile.onboarded ? children : <Navigate to="/" replace />
+}
+
+export const THEME_KEY = 'yet:aspecto'
+function Appearance() {
+  const {
+    profile: { theme, reduceMotion },
+  } = useData()
+  useEffect(() => {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const now = theme === 'sistema' ? (dark.matches ? 'escuro' : 'claro') : theme
+      document.documentElement.dataset.theme = now
+      document
+        .querySelector('meta[name=theme-color]')
+        ?.setAttribute('content', now === 'escuro' ? '#141414' : '#FCFCFA')
+      try {
+        localStorage.setItem(THEME_KEY, now)
+      } catch {
+        // Só evita um clarão ao abrir; a preferência real está na base de dados.
+      }
+    }
+    apply()
+    dark.addEventListener('change', apply)
+    return () => dark.removeEventListener('change', apply)
+  }, [theme])
+  useEffect(() => {
+    document.documentElement.dataset.motion = reduceMotion ? 'reduzido' : 'normal'
+  }, [reduceMotion])
+  return null
+}
+
+/** Lembretes com a aplicação aberta e sincronização, quando existe conta. */
+function Background() {
+  const d = useData()
+  const { show } = useToast()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const latest = useRef(d)
+  latest.current = d
+  const busy =
+    pathname.startsWith('/sessao') || pathname.startsWith('/registos/novo') || pathname.startsWith('/ponto-de-partida')
+  useEffect(() => {
+    if (busy) return
+    const check = async () => {
+      const x = latest.current
+      for (const r of dueReminders({ ...x, hour: hourIn(x.profile.tz), now: nowIso() })) {
+        const goal = x.goals.find((g) => g.id === r.goalId)
+        if (!goal) continue
+        // Marca antes de avisar: duas janelas abertas não repetem o mesmo toque.
+        await saveReminder(goal.id, { lastDay: x.today, snoozedUntil: null })
+        const minutes = x.plans.find((p) => p.goalId === goal.id)?.minutes ?? 10
+        const body = `${goal.title}. ${minutes} minutos, quando quiseres.`
+        if (
+          document.visibilityState === 'hidden' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          const reg = await navigator.serviceWorker?.getRegistration()
+          if (reg)
+            await reg.showNotification('Yet.', {
+              body,
+              icon: '/icons/icon-192.png',
+              tag: goal.id,
+              data: { url: '/hoje' },
+            })
+          else new Notification('Yet.', { body })
+        } else
+          show(body, {
+            label: 'Adiar 30 min',
+            run: () => void saveReminder(goal.id, { snoozedUntil: addMinutes(nowIso(), 30) }),
+          })
+      }
+    }
+    void check().catch(() => {})
+    const t = setInterval(() => void check().catch(() => {}), 30_000)
+    return () => clearInterval(t)
+  }, [busy, show])
+
+  useEffect(() => void requestSync(), [d.pending])
+  useEffect(() => {
+    const go = () => void requestSync()
+    const t = setInterval(go, 120_000)
+    addEventListener('online', go)
+    addEventListener('offline', go)
+    return () => {
+      clearInterval(t)
+      removeEventListener('online', go)
+      removeEventListener('offline', go)
+    }
+  }, [])
+
+  // Uma versão nova espera: nunca interrompe uma sessão ou uma gravação.
+  useEffect(() => {
+    if (busy) return
+    const offer = () =>
+      window.yetUpdate && show('Há uma versão nova do Yet.', { label: 'Actualizar', run: () => window.yetUpdate?.() })
+    offer()
+    addEventListener('yet:actualizar', offer)
+    return () => removeEventListener('yet:actualizar', offer)
+  }, [busy, show])
+  useEffect(() => {
+    const go = (e: MessageEvent) => (e.data as { yet?: string })?.yet === 'abrir' && navigate('/hoje')
+    navigator.serviceWorker?.addEventListener('message', go)
+    return () => navigator.serviceWorker?.removeEventListener('message', go)
+  }, [navigate])
+  return null
+}
+declare global {
+  interface Window {
+    yetUpdate?: () => void
+  }
+}
+
+export function Broken() {
+  console.error(useRouteError())
+  return (
+    <DataProvider fallback={<Loading />}>
+      <Screen
+        top="Yet."
+        back={false}
+        footer={
+          <>
+            <Button onClick={() => location.reload()}>Tentar novamente</Button>
+            <LinkButton onClick={() => location.assign('/hoje')}>Voltar a Hoje</LinkButton>
+          </>
+        }
+      >
+        <Title>Algo correu mal.</Title>
+        <p className={css.text} style={{ marginTop: 14 }}>
+          O que já tinhas guardado continua neste dispositivo.
+        </p>
+      </Screen>
+    </DataProvider>
+  )
+}

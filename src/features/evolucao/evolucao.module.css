@@ -1,0 +1,106 @@
+.ring {
+  width: 100%;
+  min-height: 141px;
+  padding-block: 13px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+  text-align: left;
+  gap: 8px;
+}
+.ring > span {
+  justify-self: start;
+  padding-left: 24px;
+  min-width: 0;
+}
+.pairLinks {
+  margin-top: -9px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.pairLinks > * {
+  font-size: 14px;
+}
+.donut {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.donut ul {
+  border-left: 1px solid var(--trilho);
+  padding-left: 18px;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.donut li {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.donut li > i {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  flex: none;
+}
+.donut li > span {
+  display: grid;
+  min-width: 0;
+}
+.donut small {
+  font-size: 13px;
+  color: var(--suave);
+}
+.won {
+  position: relative;
+  min-height: 118px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 20px 150px 20px 20px;
+  margin-top: 34px;
+}
+.wonPose {
+  position: absolute;
+  right: 4px;
+  bottom: -4px;
+  width: 158px;
+  height: 158px;
+}
+.memory {
+  position: relative;
+}
+.open {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.side {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.overlay {
+  display: grid;
+}
+.overlay > * {
+  grid-area: 1 / 1;
+}
+.range {
+  width: 100%;
+  height: 44px;
+  accent-color: var(--texto);
+}
+.off {
+  min-height: 44px;
+  margin: -11px 0;
+  font-weight: 700;
+}
