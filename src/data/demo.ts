@@ -1,7 +1,7 @@
 import type { Table } from 'dexie'
 import { db, DEMO, switchAccount, LOCAL, type SyncedTable } from './db'
 import { blankProfile, eraseAll, PROFILE_ID } from './repo'
-import { addDays, dayIn, weekOf, weekday } from '@/domain/calendar'
+import { addDays, dayIn, nowIso, weekOf, weekday } from '@/domain/calendar'
 import { TASKS, toRef } from '@/domain/tasks'
 import type { Entity } from '@/domain/types'
 
@@ -53,7 +53,8 @@ async function seed(after: boolean, q: URLSearchParams) {
     `${d}T${String(Number(h.slice(0, 2)) - 2).padStart(2, '0')}${h.slice(2)}:00.000Z`
   let n = 0
   const put = async (name: SyncedTable, day: string, value: object, h?: string) => {
-    const t = at(day, h)
+    // Nunca no futuro: o que a pessoa fizer a seguir tem de ficar depois.
+    const t = [at(day, h), nowIso()].sort()[0]!
     const row = { id: `demo-${++n}`, createdAt: t, updatedAt: t, version: 1, ownerId: DEMO, ...value }
     await (db[name] as unknown as Table<Entity, string>).put(row)
     return row.id

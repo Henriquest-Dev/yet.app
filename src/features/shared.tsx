@@ -139,7 +139,7 @@ export function AudioCard({
         onClick={toggle}
         disabled={missing || !url}
       >
-        <span className={css.round} style={{ background: '#141414', color: '#fff' }}>
+        <span className={css.round} style={{ background: 'var(--accao)', color: 'var(--accao-texto)' }}>
           <Icon name={active ? 'pausa' : 'tocar'} />
         </span>
         <span>{text}</span>

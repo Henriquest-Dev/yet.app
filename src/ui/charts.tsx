@@ -88,13 +88,9 @@ export function PeriodChart({
             .map((s) => `${s.name}, ${s.bars[i]!.minutes} minutos`)
           return (
             <li key={b.from} style={{ height: '100%' }}>
-              <button
-                type="button"
-                style={{ width: '100%' }}
-                onClick={() => onPick?.(b)}
-                aria-label={`${b.name}: ${total ? names.join('; ') : 'Sem registo'}`}
-              >
-                {total > 0 && <span>{total}</span>}
+              <button type="button" style={{ width: '100%' }} onClick={() => onPick?.(b)}>
+                <b className="so-leitor">{`${b.name}: ${total ? names.join('; ') : 'Sem registo'}`}</b>
+                {total > 0 && <span aria-hidden="true">{total}</span>}
                 {total === 0 ? (
                   <i className={css.none} />
                 ) : (
@@ -114,7 +110,7 @@ export function PeriodChart({
                         .map((s) => <span key={s.name} style={{ background: s.color }} />)}
                   </i>
                 )}
-                <em>{b.label}</em>
+                <em aria-hidden="true">{b.label}</em>
               </button>
             </li>
           )

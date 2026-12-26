@@ -219,7 +219,7 @@
     sans-serif;
   letter-spacing: -0.05em;
   color: var(--suave);
-  opacity: 0.55;
+  opacity: 0.72;
   min-width: 80px;
   text-align: left;
   padding: 0 8px;
@@ -308,6 +308,7 @@
     padding: 32px 38px 28px;
   }
   .page .title {
+    text-wrap: balance;
     font-size: 44px;
     line-height: 48px;
   }

@@ -84,7 +84,6 @@ export default function Evolucao() {
             type="button"
             className={cx(css.card, css.paleCard, s.onlyNarrow, e.ring)}
             onClick={() => setPicking(true)}
-            aria-label={`${goal.title}: ${progress.label} no total. Mudar de meta`}
           >
             <ProgressRing size={111} stroke={13} ratio={progress.ratio ?? 0} track="#fffbe6" label={progress.label}>
               <span className={css.h2}>
@@ -101,6 +100,7 @@ export default function Evolucao() {
               <span className={css.note}>
                 {goal.unit || (progress.target === null ? 'avanços' : 'entrega')} no total
               </span>
+              <span className="so-leitor">Mudar de meta</span>
             </span>
           </button>
           <MinutesCard goal={goal} period={period} />

@@ -104,7 +104,8 @@ export function AppHeader() {
         <Link to="/perfil/lembretes" className={css.round} aria-label="Lembretes">
           <Icon name="sino" />
         </Link>
-        <Link to="/perfil" className={cx(css.round, css.initials)} aria-label="O teu perfil">
+        <Link to="/perfil" className={cx(css.round, css.initials)}>
+          <span className="so-leitor">O teu perfil</span>
           {profile.photo ? (
             <img src={profile.photo} alt="" className={css.photo} />
           ) : (
