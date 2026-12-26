@@ -2,31 +2,8 @@ import type { Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, firstGoal, test } from './base'
 
-const user = { id: '30f0a46d-c9b8-433e-bedf-c60cc9f21f33', aud: 'authenticated', email: 'ana@yet.invalid' }
-const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
-/** Conta imitada: nenhum pedido chega ao servidor verdadeiro. */
-async function account(page: Page, reply: (body: { contexto: string }) => unknown) {
-  await page.route(/supabase\.co/, async (r) => {
-    const q = r.request()
-    const url = q.url()
-    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
-    if (url.includes('/token'))
-      return r.fulfill({
-        headers: cors,
-        json: { access_token: 'a.b.c', refresh_token: 'r', expires_in: 3600, token_type: 'bearer', user },
-      })
-    if (url.includes('/auth/')) return r.fulfill({ headers: cors, json: user })
-    if (url.includes('/functions/v1/assistente'))
-      return r.fulfill({ headers: cors, json: reply(q.postDataJSON() as { contexto: string }) })
-    return r.fulfill({ headers: cors, json: [] })
-  })
-  await firstGoal(page)
-  await page.goto('/entrar')
-  await page.getByLabel('Email').fill(user.email)
-  await page.getByLabel('Palavra-passe', { exact: true }).fill('uma-palavra-longa')
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await page.getByRole('button', { name: /Juntar/ }).click()
-  await expect(page).toHaveURL(/hoje|estado/)
+async function account(page: Page, reply: Parameters<typeof firstGoal>[2]) {
+  await firstGoal(page, 'Ana', reply)
   await page.goto('/assistente')
 }
 

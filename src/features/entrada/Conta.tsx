@@ -9,6 +9,7 @@ import { BrandLogo } from '@/ui/brand'
 import { Button, ConfirmDialog, css, Field, LinkButton, Password, Row, Screen, Title } from '@/ui/kit'
 import { useData } from '@/app/data'
 import { useToast } from '@/ui/toast'
+import type { Opened } from '@/cloud/auth'
 
 const email = z.string().trim().min(1, 'Escreve o teu email.').pipe(z.email('Este email não parece completo.'))
 const password = z.string().min(8, 'Usa pelo menos 8 caracteres.')
@@ -141,6 +142,8 @@ export function NovaConta() {
 function SignupForm() {
   const navigate = useNavigate()
   const { profile } = useData()
+  // Quem acabou de criar o plano ainda não tem conta: aqui fecha-se o começo.
+  const plan = profile.onboarded
   const {
     register,
     handleSubmit,
@@ -153,17 +156,12 @@ function SignupForm() {
   const submit = handleSubmit(async (v) => {
     const r = await (await auth()).signUp(v.name, v.email, v.password)
     if (r.error) return setError('email', { message: r.error })
-    navigate(
-      r.needsCode
-        ? `/recuperar?${new URLSearchParams({ passo: 'codigo', email: v.email, tipo: 'signup' })}`
-        : '/conta/importar',
-      { replace: true },
-    )
+    navigate('/conta/importar', { replace: true })
   })
   return (
     <Screen
       top=""
-      back="/entrar"
+      back={plan ? false : '/entrar'}
       footer={
         <>
           <Button look="sun" type="submit" form="registo" disabled={isSubmitting}>
@@ -178,6 +176,11 @@ function SignupForm() {
           <BrandLogo width={73} />
         </div>
         <Title>Cria a tua conta.</Title>
+        {plan && ready && (
+          <p className={css.text} style={{ marginTop: 14 }}>
+            O teu plano está pronto. Com a conta, fica guardado e segue contigo para qualquer telemóvel.
+          </p>
+        )}
         <Soon />
         <div className={css.stack} style={{ marginTop: 18 }}>
           <Field label="Nome" autoComplete="given-name" error={errors.name?.message} {...register('name')} />
@@ -202,7 +205,7 @@ export function Recuperar() {
   if (!ready) return <NoAccounts title="Recuperar o acesso." />
   const step = params.get('passo')
   return step === 'codigo' ? (
-    <CodeStep email={params.get('email') ?? ''} type={params.get('tipo') === 'signup' ? 'signup' : 'recovery'} />
+    <CodeStep email={params.get('email') ?? ''} />
   ) : step === 'nova' ? (
     <NewPassword />
   ) : (
@@ -250,7 +253,7 @@ function EmailStep() {
 }
 
 const WAIT = 60
-function CodeStep({ email: to, type }: { email: string; type: 'signup' | 'recovery' }) {
+function CodeStep({ email: to }: { email: string }) {
   const navigate = useNavigate()
   const { show } = useToast()
   const [code, setCode] = useState('')
@@ -268,7 +271,7 @@ function CodeStep({ email: to, type }: { email: string; type: 'signup' | 'recove
     if (code.length !== 6) return setError('O código tem seis dígitos.')
     if (tries >= 5) return setError('Já tentaste cinco vezes. Pede um código novo.')
     setBusy(true)
-    const r = await (await auth()).verifyCode(to, code, type)
+    const r = await (await auth()).verifyCode(to, code)
     setBusy(false)
     if (r.error) {
       setTries(tries + 1)
@@ -276,10 +279,10 @@ function CodeStep({ email: to, type }: { email: string; type: 'signup' | 'recove
       input.current?.focus()
       return setError(r.error)
     }
-    navigate(type === 'signup' ? '/conta/importar' : '/recuperar?passo=nova', { replace: true })
+    navigate('/recuperar?passo=nova', { replace: true })
   }
   const resend = async () => {
-    const r = await (await auth()).resendCode(to, type)
+    const r = await (await auth()).requestCode(to)
     if (r.error) return show(r.error)
     setWait(WAIT)
     setTries(0)
@@ -293,7 +296,7 @@ function CodeStep({ email: to, type }: { email: string; type: 'signup' | 'recove
         teu email.
       </Title>
       <p className={css.text} style={{ margin: '14px 0 40px' }}>
-        Enviámos um código para {to}.
+        Enviámos um email para {to}. Abre a ligação que lá vem ou escreve aqui o código.
       </p>
       <div className={css.box} style={{ width: 243, maxWidth: '100%', marginBottom: 12 }}>
         <input
@@ -328,9 +331,7 @@ function CodeStep({ email: to, type }: { email: string; type: 'signup' | 'recove
         <LinkButton onClick={() => void resend()} disabled={wait > 0}>
           {wait ? `Reenviar código em ${wait} s` : 'Reenviar código'}
         </LinkButton>
-        <LinkButton onClick={() => navigate(type === 'signup' ? '/conta/nova' : '/recuperar')}>
-          Usar outro email
-        </LinkButton>
+        <LinkButton onClick={() => navigate('/recuperar')}>Usar outro email</LinkButton>
       </div>
     </Screen>
   )
@@ -386,19 +387,26 @@ function NewPassword() {
   )
 }
 
-/** Depois de entrar: os dados locais só seguem para a conta se a pessoa quiser. */
+/** Depois de entrar: numa conta nova, o plano passa logo; numa conta com dados, pergunta antes de juntar. */
 export function ImportarLocal() {
   const navigate = useNavigate()
   const { show } = useToast()
-  const [state, setState] = useState<{ goals: number; records: number } | null | 'erro'>(null)
+  const [state, setState] = useState<Opened | null | 'erro'>(null)
   const [busy, setBusy] = useState(false)
   const done = useRef(false)
   useEffect(() => {
     if (done.current) return
     done.current = true
     void auth()
-      .then((a) => a.openAccount())
-      .then((r) => (r ? (r.goals || r.records ? setState(r) : navigate('/hoje', { replace: true })) : setState('erro')))
+      .then(async (a) => {
+        const r = await a.openAccount()
+        if (!r) return setState('erro')
+        if (!r.goals && !r.records) return navigate('/hoje', { replace: true })
+        if (!r.fresh) return setState(r)
+        await a.importLocal()
+        // Acabou de criar a primeira meta: segue para a primeira gravação, como estava previsto.
+        navigate(!r.records && r.focus ? `/ponto-de-partida/${r.focus}` : '/hoje', { replace: true })
+      })
       .catch(() => setState('erro'))
   }, [navigate])
   if (state === 'erro')
@@ -421,7 +429,7 @@ export function ImportarLocal() {
   return (
     <ConfirmDialog
       title="Levar os dados deste dispositivo?"
-      text={`Tens aqui ${state.goals} ${state.goals === 1 ? 'meta' : 'metas'} e ${state.records} ${state.records === 1 ? 'registo' : 'registos'}. Juntamos tudo à conta, sem substituir o que lá estiver. O original fica neste dispositivo.`}
+      text={`Tens aqui ${state.goals} ${state.goals === 1 ? 'meta' : 'metas'} e ${state.records} ${state.records === 1 ? 'registo' : 'registos'}. Juntamos tudo à conta, sem substituir o que lá estiver.`}
       yes={busy ? 'A juntar…' : 'Juntar à minha conta'}
       no="Agora não"
       onNo={() => navigate('/hoje', { replace: true })}

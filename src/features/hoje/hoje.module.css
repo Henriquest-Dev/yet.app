@@ -175,7 +175,32 @@
   justify-content: center;
   gap: 12px;
 }
+.rest {
+  display: grid;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.25s,
+    transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.rest[data-on] {
+  opacity: 1;
+  transform: none;
+}
+.swap {
+  display: inline-block;
+  animation: trocar 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes trocar {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.9);
+  }
+}
 .tray {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
   width: calc(100% + 18px);
   margin: 0 -9px;
   border-radius: 34px;
@@ -185,6 +210,23 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
+}
+/* A moldura desliza até à emoção escolhida. */
+.tray::before {
+  content: '';
+  position: absolute;
+  top: 36px;
+  left: calc(10px + (100% - 20px - 16px) / 5 * (var(--em) + 0.5) + 4px * var(--em) - 30px);
+  width: 60px;
+  height: 74px;
+  border: 2.5px solid #000;
+  border-radius: 24px;
+  z-index: 1;
+  pointer-events: none;
+  transition: left 0.42s cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+.tray[data-arrasta]::before {
+  transition: none;
 }
 .tray button {
   justify-self: center;
@@ -196,12 +238,10 @@
   box-shadow: 0 6px 14px rgb(90 70 0 / 0.09);
   display: grid;
   place-items: center;
-  border: 2.5px solid transparent;
-  transition: transform 0.16s;
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .tray button[aria-checked='true'] {
-  border-color: #000;
-  transform: translateY(-2px);
+  transform: scale(1.06);
 }
 .tray svg {
   max-width: 88%;

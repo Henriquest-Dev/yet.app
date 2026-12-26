@@ -159,14 +159,6 @@ main:focus {
     transform: translateY(8px);
   }
 }
-@keyframes saltinho {
-  0% {
-    transform: translateY(14px) scale(0.92);
-  }
-  65% {
-    transform: translateY(-3px) scale(1.02);
-  }
-}
 @keyframes flutuar {
   50% {
     transform: translateY(-7px) rotate(-1deg);
@@ -200,16 +192,6 @@ main:focus {
   }
   90% {
     transform: scale(1.02, 0.98);
-  }
-}
-@keyframes piscar {
-  0%,
-  92%,
-  100% {
-    transform: scaleY(1);
-  }
-  96% {
-    transform: scaleY(0.08);
   }
 }
 

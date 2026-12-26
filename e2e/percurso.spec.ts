@@ -1,4 +1,4 @@
-import { demo, expect, firstGoal, skipMood, test } from './base'
+import { cloud, demo, expect, firstGoal, signUp, skipMood, test } from './base'
 import { DEMO } from '../playwright.config'
 
 test('primeira entrada, reabrir sem rede e continuar com os dados', async ({ page, context }) => {
@@ -142,7 +142,8 @@ test('exporta, apaga tudo e restaura', async ({ page }) => {
   await page.goto('/restaurar')
   await page.locator('input[type=file]').setInputFiles(path)
   await page.getByRole('button', { name: 'Restaurar esta cópia' }).click()
-  await expect(page).toHaveURL(/hoje|estado/)
+  await signUp(page)
+  await expect(page).toHaveURL(/ponto-de-partida/)
   await page.goto('/metas')
   await expect(page.getByText('Falar inglês').first()).toBeVisible()
 })
@@ -161,9 +162,57 @@ test('sem espaço, avisa e não prende a pessoa', async ({ page }) => {
   await expect(page.locator('textarea').first()).toHaveValue('Uma nota')
 })
 
-test('sem configuração, contas e Google não aparecem como se funcionassem', async ({ page }) => {
-  await page.goto('/')
+test('Google não aparece enquanto não estiver ligado', async ({ page }) => {
+  await page.goto('/entrar')
+  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: /Google/ })).toHaveCount(0)
-  await page.goto('/conta/nova')
-  await expect(page.getByRole('button', { name: /Criar conta/ })).toHaveCount(0)
+})
+
+test('sem conta não se entra, e criar conta não pede código', async ({ page }) => {
+  await cloud(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Começar' }).click()
+  await page.getByLabel('Nome').fill('Ana')
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await page.getByRole('button', { name: /Falar inglês/ }).click()
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+  await page.getByRole('button', { name: 'Ver o meu plano' }).click()
+  await page.getByRole('button', { name: 'Começar o plano' }).click()
+  await expect(page).toHaveURL(/conta\/nova/)
+  for (const path of ['/hoje', '/metas', '/perfil']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/conta\/nova/)
+  }
+  await signUp(page)
+  await expect(page).toHaveURL(/ponto-de-partida/)
+  await page.goto('/metas')
+  await expect(page.getByText('Falar inglês').first()).toBeVisible()
+})
+
+test('o rosto passa por estados intermédios ao mudar de emoção e segue o dedo', async ({ page }) => {
+  await demo(page, '/estado')
+  const mouth = () => page.locator('[data-r=mouth]').getAttribute('d')
+  await page.getByRole('radio', { name: 'Em baixo' }).click()
+  await page.waitForTimeout(1500)
+  const sad = await mouth()
+  const seen = await page.evaluate(async () => {
+    const el = document.querySelector('[data-r=mouth]')!
+    const all = new Set<string>()
+    ;(document.querySelector('[role=radio][aria-label="Com energia"]') as HTMLElement).click()
+    for (let i = 0; i < 30; i++) {
+      await new Promise(requestAnimationFrame)
+      all.add(el.getAttribute('d')!)
+    }
+    return all.size
+  })
+  expect(seen).toBeGreaterThan(8)
+  await page.waitForTimeout(1200)
+  expect(await mouth()).not.toBe(sad)
+  const box = (await page.getByRole('radiogroup').boundingBox())!
+  await page.mouse.move(box.x + box.width - 30, box.y + 70)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2, box.y + 70, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.getByRole('radio', { name: 'Razoável' })).toBeChecked()
 })

@@ -10,7 +10,9 @@ import { addMinutes, hourIn, nowIso } from '@/domain/calendar'
 import { dueNotes, dueReminders, upcomingReminders } from '@/domain/reminding'
 import { finishNote, saveReminder, updateNote } from '@/data/repo'
 import { darkBars, NATIVE, noticePermission, planNotices } from '@/platform/native'
+import { cloudConfig } from '@/cloud/config'
 import { requestSync } from '@/cloud/state'
+import { currentAccount, LOCAL } from '@/data/db'
 
 export function Shell() {
   return (
@@ -67,9 +69,13 @@ function FloatingNav() {
   )
 }
 
-/** Sem uma primeira meta, as páginas privadas levam às boas-vindas. */
+/** Primeiro uma meta, depois a conta: sem as duas, as páginas privadas não abrem. */
 export function Private({ children }: { children: ReactNode }) {
-  return useData().profile.onboarded ? children : <Navigate to="/" replace />
+  const { onboarded } = useData().profile
+  if (!onboarded) return <Navigate to="/" replace />
+  // Sem servidor configurado não há contas, e o Yet. funciona só neste dispositivo.
+  if (cloudConfig.ready && currentAccount() === LOCAL) return <Navigate to="/conta/nova" replace />
+  return children
 }
 
 export const THEME_KEY = 'yet:aspecto'

@@ -688,13 +688,67 @@
   transform-origin: 50% 100%;
   animation: festejar 2.8s ease-in-out infinite;
 }
-.jump {
-  animation: saltinho 0.55s ease-out;
+.bigFace {
+  overflow: visible;
+  flex: none;
 }
-.eye {
+/* Cada botão de emoção mexe-se à sua maneira. */
+.tileFace {
   transform-box: fill-box;
-  transform-origin: center;
-  animation: piscar 5s infinite;
+  transform-origin: 50% 90%;
+}
+.tileFace[data-mood='1'] {
+  animation: suspirar 3.4s ease-in-out infinite;
+}
+.tileFace[data-mood='2'] {
+  animation: cabecear 3.8s ease-in infinite;
+}
+.tileFace[data-mood='3'] {
+  animation: espreitar 4s ease-in-out infinite;
+}
+.tileFace[data-mood='4'] {
+  animation: embalar 2.4s ease-in-out infinite;
+}
+.tileFace[data-mood='5'] {
+  animation: pular 0.9s ease-in-out infinite;
+}
+@keyframes suspirar {
+  50% {
+    transform: translateY(2px) rotate(-3deg) scaleY(0.95);
+  }
+}
+@keyframes cabecear {
+  70% {
+    transform: translateY(3px) rotate(7deg);
+  }
+  80%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes espreitar {
+  15%,
+  35% {
+    transform: translateX(-3px);
+  }
+  55%,
+  75% {
+    transform: translateX(3px);
+  }
+}
+@keyframes embalar {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-1px);
+  }
+}
+@keyframes pular {
+  50% {
+    transform: translateY(-4px) scale(1.05, 1.08);
+  }
 }
 
 /* ————— Gráficos ————— */

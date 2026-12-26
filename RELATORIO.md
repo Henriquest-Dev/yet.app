@@ -90,3 +90,12 @@ As secções são as do documento principal.
 | Funções no Supabase | Publicadas; à espera do segredo `OPENROUTER_API_KEY` |
 | `nemotron-3-ultra` e `nemotron-3.5-decision` | Em baixo na NVIDIA a 26/12/2026; a reserva automática assume |
 | Voz em Android e iPhone reais | Por experimentar |
+
+## Conta e emoções
+
+| O quê | Estado |
+|---|---|
+| Conta obrigatória depois das primeiras perguntas | Percurso no navegador passa |
+| Criar conta sem código nem email | Validado no servidor real: criada, confirmada e com o plano sincronizado |
+| Rosto que se transforma entre emoções e segue o dedo | Percurso no navegador passa; respeita «movimento reduzido» |
+| Recuperar a palavra-passe | Precisa de *Site URL* e de um serviço de email no Supabase |

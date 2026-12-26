@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { markAsked } from './asked'
 import { useNavigate } from 'react-router'
 import { useData, useGoal, useRanked } from '@/app/data'
 import { Button, css, LinkButton, Row, Screen, Title } from '@/ui/kit'
-import { BigFace, MOOD_LIST, MOODS, MoodTile } from '@/ui/brand'
+import { MOOD_LIST, MOODS, MoodTile } from '@/ui/brand'
+import { BigFace } from '@/ui/face'
 import { nextPracticeDay, prepareSession, restUntil, saveProfile, saveToday, skipMood } from '@/data/repo'
 import { planNextStep } from '@/domain/planner'
 import type { Mood } from '@/domain/types'
@@ -37,6 +38,21 @@ export function EstadoDiario() {
   const [mood, setMood] = useState<Mood>(todayState(d)?.mood ?? 4)
   useEffect(() => markAsked(d.today), [d.today])
   const group = useRef<HTMLDivElement>(null)
+  // Ao arrastar, o rosto acompanha o dedo e passa por todos os estados intermédios.
+  const [slide, setSlide] = useState<number>()
+  const from = useRef<number | null>(null)
+  const drag = (e: PointerEvent<HTMLDivElement>) => {
+    if (from.current === null || (slide === undefined && Math.abs(e.clientX - from.current) < 8)) return
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.setPointerCapture(e.pointerId)
+    const box = e.currentTarget.getBoundingClientRect()
+    const at = Math.min(5, Math.max(1, ((e.clientX - box.left) / box.width) * 5 + 0.5))
+    setSlide(at)
+    setMood(Math.round(at) as Mood)
+  }
+  const drop = () => {
+    from.current = null
+    setSlide(undefined)
+  }
   const low = mood <= 2
   const pick = (m: Mood) => {
     setMood(m)
@@ -60,7 +76,8 @@ export function EstadoDiario() {
           <Button look="black" mid onClick={() => void save(low ? '/tempo?curto=1' : '/tempo')}>
             {low ? 'Ver opção de 2 minutos' : 'Continuar'}
           </Button>
-          {low && (
+          {/* O lugar fica sempre reservado, para a página não saltar ao mudar de emoção. */}
+          <div className={s.rest} data-on={low || undefined} inert={!low}>
             <LinkButton
               onClick={() =>
                 void attempt(async () => {
@@ -71,20 +88,34 @@ export function EstadoDiario() {
             >
               Descansar hoje
             </LinkButton>
-          )}
+          </div>
           <LinkButton onClick={() => void attempt(skipMood).then(() => navigate('/hoje'))}>Saltar</LinkButton>
         </>
       }
     >
       <div className={s.ask}>
-        <BigFace mood={mood} />
+        <BigFace mood={mood} at={slide} />
         <Title hero>Como estás hoje?</Title>
         <p className={s.feel} aria-live="polite">
           <Sparks />
-          <span className={css.h2}>{MOODS[mood].feel}</span>
+          <span key={mood} className={`${css.h2} ${s.swap}`}>
+            {MOODS[mood].feel}
+          </span>
           <Sparks flip />
         </p>
-        <div ref={group} className={s.tray} role="radiogroup" aria-label="Como estás hoje?" onKeyDown={keys}>
+        <div
+          ref={group}
+          className={s.tray}
+          role="radiogroup"
+          aria-label="Como estás hoje?"
+          onKeyDown={keys}
+          style={{ '--em': (slide ?? mood) - 1 } as CSSProperties}
+          data-arrasta={slide !== undefined || undefined}
+          onPointerDown={(e) => (from.current = e.clientX)}
+          onPointerMove={drag}
+          onPointerUp={drop}
+          onPointerCancel={drop}
+        >
           {MOOD_LIST.map((m) => (
             <button
               key={m}

@@ -1,6 +1,6 @@
 # Yet.
 
-O teu ritmo. As tuas metas. Aplicação web instalável (PWA) em React e aplicação Android, feitas do mesmo código. Funciona sem conta e sem rede.
+O teu ritmo. As tuas metas. Aplicação web instalável (PWA) em React e aplicação Android, feitas do mesmo código. A conta cria-se depois das primeiras perguntas, sem código nem confirmação por email; a partir daí funciona sem rede.
 
 ## Começar
 
@@ -60,7 +60,7 @@ O projecto do Yet. já tem as tabelas, o espaço privado de ficheiros e a funç�
 - **Para testar já:** *Authentication → Sign In / Providers → Email*, desliga «Confirm email». Quem cria conta entra logo.
 - **Antes de lançar:** volta a ligar a confirmação, configura um servidor de email próprio (*Authentication → Emails → SMTP Settings*) e usa `{{ .Token }}` nos modelos «Confirm signup» e «Reset password». Sem servidor próprio, o Supabase só envia emails a membros da equipa, e recuperar a palavra-passe não funciona para as outras pessoas.
 
-Para compilar sem contas, passa `VITE_SUPABASE_URL=` e `VITE_SUPABASE_ANON_KEY=` vazias.
+Para compilar sem contas (tudo fica só no dispositivo), passa `VITE_SUPABASE_URL=` e `VITE_SUPABASE_ANON_KEY=` vazias.
 
 ## Ligar outro projecto Supabase
 
@@ -68,9 +68,9 @@ Sem configuração, tudo fica no dispositivo. As páginas de conta mostram os ca
 
 1. Cria um projecto no [Supabase](https://supabase.com).
 2. Aplica as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push`.
-3. Publica a função que elimina contas: `npx supabase functions deploy delete-account`. Define `YET_ORIGIN` com o teu endereço: `npx supabase secrets set YET_ORIGIN=https://o-teu-dominio`.
-4. Em *Authentication → Email Templates*, usa `{{ .Token }}` em «Confirm signup» e «Reset password», porque a aplicação pede um código e não uma ligação.
-5. Em *Authentication → URL Configuration*, põe o teu endereço.
+3. Publica a função que cria contas (`npx supabase functions deploy criar-conta --no-verify-jwt`) e a que as elimina (`npx supabase functions deploy delete-account`). Define `YET_ORIGIN` com o teu endereço: `npx supabase secrets set YET_ORIGIN=https://o-teu-dominio`.
+4. Em *Authentication → Email Templates*, usa `{{ .Token }}` em «Reset password». A aplicação aceita o código e a ligação.
+5. Em *Authentication → URL Configuration*, põe o teu endereço em *Site URL* e nas *Redirect URLs*. Sem isso, a ligação para recuperar a palavra-passe não abre a aplicação.
 6. Muda o endereço e a chave **pública** em `.env.production` e volta a compilar.
 7. Google: activa o fornecedor no painel e só depois põe `VITE_SUPABASE_GOOGLE=1`.
 

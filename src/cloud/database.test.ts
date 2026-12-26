@@ -46,7 +46,7 @@ describe('base de dados', () => {
     const { rows } = await pg.query<{ n: number }>(
       `select count(*)::int n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relrowsecurity`,
     )
-    expect(rows[0]!.n).toBe(15)
+    expect(rows[0]!.n).toBe(16)
   })
   it('uma conta nunca lê nem escreve os dados de outra', async () => {
     await save(A, 'goals', 'g1', { title: 'Só meu' })

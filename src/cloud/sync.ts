@@ -26,10 +26,15 @@ export async function syncOnce(db: YetDb, remote: Remote): Promise<{ pending: nu
 
 async function pullAll(db: YetDb, remote: Remote) {
   const saved = ((await db.drafts.get(CURSOR))?.value ?? {}) as Partial<Record<SyncedTable, number>>
-  for (const name of SYNCED) {
-    let after = Math.max(0, (saved[name] ?? 0) - OVERLAP)
+  // Pede tudo ao mesmo tempo e aplica por ordem: uma tabela de cada vez demorava segundos em redes lentas.
+  const since = (name: SyncedTable) => Math.max(0, (saved[name] ?? 0) - OVERLAP)
+  const first = await Promise.all(SYNCED.map((name) => remote.pull(name, since(name))))
+  for (const [i, name] of SYNCED.entries()) {
+    let after = since(name)
+    let page: RemoteRow[] | undefined = first[i]
     for (;;) {
-      const rows = await remote.pull(name, after)
+      const rows: RemoteRow[] = page ?? (await remote.pull(name, after))
+      page = undefined
       if (!rows.length) break
       for (const row of rows) await apply(db, name, row)
       after = rows.at(-1)!.rev
@@ -140,7 +145,7 @@ async function pushAll(db: YetDb, remote: Remote) {
   const items = (await db.outbox.toArray()).filter((x) => x.nextAt <= clock.now().getTime())
   const saves = items.filter((x) => x.op === 'guardar').sort((a, b) => order(a) - order(b))
   const drops = items.filter((x) => x.op === 'apagar').sort((a, b) => order(b) - order(a))
-  for (const item of [...saves, ...drops]) {
+  const send = async (item: OutboxItem) => {
     const name = item.table as SyncedTable
     const doc = item.op === 'guardar' ? await rowsOf(db, name).get(item.entityId) : null
     try {
@@ -171,4 +176,11 @@ async function pushAll(db: YetDb, remote: Remote) {
       })
     }
   }
+  // Dentro de cada tabela vai tudo junto, em grupos pequenos; entre tabelas mantém-se a ordem.
+  for (const list of [saves, drops])
+    for (let i = 0; i < list.length;) {
+      const group = list.slice(i, i + 6).filter((x) => x.table === list[i]!.table)
+      await Promise.all(group.map(send))
+      i += group.length
+    }
 }

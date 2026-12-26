@@ -17,7 +17,6 @@ function say(e: { message?: string; code?: string; status?: number } | null | un
   if (!navigator.onLine || m.includes('fetch')) return 'Sem ligação. Os dados deste dispositivo continuam disponíveis.'
   if (m.includes('invalid login') || m.includes('invalid_credentials'))
     return 'O email ou a palavra-passe não estão certos.'
-  if (m.includes('not confirmed')) return 'Confirma primeiro o teu email com o código que enviámos.'
   if (m.includes('already registered') || m.includes('user_already_exists'))
     return 'Já existe uma conta com este email. Experimenta entrar.'
   if (m.includes('not authorized') || m.includes('not_authorized') || m.includes('sending confirmation'))
@@ -47,26 +46,49 @@ export const signInGoogle = () =>
       options: { redirectTo: `${location.origin}${import.meta.env.BASE_URL}conta/importar` },
     }),
   )
-export async function signUp(name: string, email: string, password: string): Promise<Result & { needsCode?: boolean }> {
-  let needsCode = false
-  const r = await call(async () => {
-    const { data, error } = await supabase().auth.signUp({ email, password, options: { data: { name } } })
-    needsCode = !data.session
-    return { error }
-  })
-  return { ...r, needsCode }
+const REFUSED: Record<string, string> = {
+  existe: 'Já existe uma conta com este email. Experimenta entrar.',
+  email: 'Este email não parece completo.',
+  palavra_passe: 'Escolhe uma palavra-passe diferente e mais forte.',
+  muitos: 'Foram muitos pedidos seguidos. Tenta outra vez daqui a pouco.',
+}
+/** A conta fica pronta na hora: o servidor cria-a já confirmada e a pessoa entra logo a seguir. */
+export async function signUp(name: string, email: string, password: string): Promise<Result> {
+  if (!cloudConfig.ready) return { error: NO_CLOUD }
+  const r = await fetch(`${cloudConfig.url}/functions/v1/criar-conta`, {
+    method: 'POST',
+    headers: { apikey: cloudConfig.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  }).catch(() => null)
+  if (!r) return { error: 'Sem ligação. Liga-te à internet para criar a conta.' }
+  if (!r.ok) {
+    const { erro } = (await r.json().catch(() => ({}))) as { erro?: string }
+    return { error: REFUSED[erro ?? ''] ?? 'Não conseguimos criar a conta. Tenta outra vez daqui a pouco.' }
+  }
+  return signIn(email, password)
 }
 /** A resposta é igual exista ou não a conta, para não revelar quem está registado. */
-export const requestCode = (email: string) => call(() => supabase().auth.resetPasswordForEmail(email))
-export const verifyCode = (email: string, token: string, type: 'signup' | 'recovery') =>
-  call(() => supabase().auth.verifyOtp({ email, token, type }))
-export const resendCode = (email: string, type: 'signup' | 'recovery') =>
-  type === 'signup' ? call(() => supabase().auth.resend({ type: 'signup', email })) : requestCode(email)
+export const requestCode = (email: string) =>
+  call(() =>
+    supabase().auth.resetPasswordForEmail(email, {
+      // A ligação do email abre logo a página da nova palavra-passe.
+      redirectTo: `${location.origin}${import.meta.env.BASE_URL}recuperar?passo=nova`,
+    }),
+  )
+export const verifyCode = (email: string, token: string) =>
+  call(() => supabase().auth.verifyOtp({ email, token, type: 'recovery' }))
 export const setPassword = (password: string) => call(() => supabase().auth.updateUser({ password }))
 
 const IMPORTED = 'conta:importado'
+export interface Opened {
+  goals: number
+  records: number
+  /** A conta ainda está vazia: o que a pessoa acabou de escolher passa para lá sem perguntas. */
+  fresh: boolean
+  focus: string | null
+}
 /** Abre a base desta conta e recebe o que já lá estava. Devolve o que existe no modo local por juntar. */
-export async function openAccount(): Promise<{ goals: number; records: number } | null> {
+export async function openAccount(): Promise<Opened | null> {
   if (!cloudConfig.ready) return null
   const { data } = await supabase().auth.getSession()
   const user = data.session?.user
@@ -75,19 +97,20 @@ export async function openAccount(): Promise<{ goals: number; records: number } 
   await requestSync(true)
   const p = await db.profile.get(PROFILE_ID)
   if (!p) await db.profile.put({ ...blankProfile(), name: String(user.user_metadata?.name ?? '').trim() })
-  if (await db.drafts.get(IMPORTED)) return { goals: 0, records: 0 }
+  if (await db.drafts.get(IMPORTED)) return { goals: 0, records: 0, fresh: false, focus: null }
   const local = new YetDb(`yet-${LOCAL}`)
   try {
     const [goals, records] = await Promise.all([local.goals.count(), local.records.count()])
     // Quem já tem metas na conta entra directamente, sem repetir as boas-vindas.
     if (!goals && (await db.goals.count())) await db.profile.update(PROFILE_ID, { onboarded: true })
-    return { goals, records }
+    const mine = await local.profile.get(PROFILE_ID)
+    return { goals, records, fresh: !(await db.goals.count()), focus: mine?.focusGoalId ?? null }
   } finally {
     local.close()
   }
 }
 
-/** Copia para a conta. O original fica no dispositivo e nada do que está na conta é substituído. */
+/** Passa tudo para a conta, sem substituir o que lá está. Só depois o esvazia aqui, para não aparecer a outra pessoa. */
 export async function importLocal() {
   const account = currentAccount()
   if (account === LOCAL) throw new Error('Sem conta aberta')
@@ -96,6 +119,7 @@ export async function importLocal() {
     const all = await Promise.all(SYNCED.map(async (t) => [t, (await local[t].toArray()) as Entity[]] as const))
     const files = await local.files.toArray()
     await copyInto(db, account, all, files)
+    await Promise.all(local.tables.map((t) => t.clear()))
   } finally {
     local.close()
   }
