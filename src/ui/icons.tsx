@@ -8,6 +8,7 @@ const P = {
   abrir: <path d="M9 6L15 12L9 18" />,
   cima: <path d="M6 15L12 9L18 15" />,
   baixo: <path d="M6 9L12 15L18 9" />,
+  baixar: <path d="M12 3V15M6 10L12 16L18 10M4 21H20" />,
   certo: <path d="M4 12L10 18L21 6" />,
   mais: <path d="M12 4V20M4 12H20" />,
   pausa: <path d="M8 5V19M16 5V19" />,

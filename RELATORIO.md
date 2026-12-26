@@ -8,8 +8,8 @@ Verificações feitas em 26 de Dezembro de 2026, no Chromium, num ambiente Linux
 |---|---|
 | `npm run typecheck` | sem erros |
 | `npm run lint` | sem erros |
-| `npm test` | 61 testes, todos passaram |
-| `npm run test:e2e` | 43 percursos, todos passaram |
+| `npm test` | 65 testes, todos passaram |
+| `npm run test:e2e` | 49 percursos, todos passaram |
 | Acessibilidade (axe, WCAG 2.2 A e AA) | 33 endereços, em claro e escuro, sem falhas detectadas |
 | Larguras | 320, 390, 430, 768, 1024 e 1440 px, sem conteúdo cortado nem acções tapadas |
 | `npm audit --omit=dev` | 0 vulnerabilidades no que é publicado |
@@ -34,7 +34,9 @@ As migrações correram num Postgres embebido (PGlite), com uma imitação míni
 
 ## Limites conhecidos
 
-- Com a aplicação fechada, o Yet. não envia lembretes. Para isso existe «Pôr no meu calendário».
+- Na versão web, com a aplicação fechada, não há lembretes: existe «Pôr no meu calendário». No Android são agendados no telemóvel; as datas estão testadas, a entrega num aparelho real ainda não.
+- O APK é compilado no GitHub. Ainda não foi experimentado num telemóvel real.
+- O ficheiro para iPhone (App Store) não existe; a página de baixar anuncia-o como «brevemente».
 - O navegador pode apagar dados de sites pouco usados quando falta espaço. A cópia de segurança protege disso.
 - Vídeos até 200 MB sem conta e até 50 MB com conta.
 
@@ -45,7 +47,7 @@ As secções são as do documento principal.
 | ID | Secção consultada | Ecrã | Resultado esperado | Evidência | Estado |
 |---|---|---|---|---|---|
 | F01 | §5, ecrãs 01–09 | Boas-vindas, Passo 1 a 4 | Começar sem conta e recuperar o ponto guardado | E2E «primeira entrada, reabrir sem rede»; teste de ecrã com meta livre | Validada |
-| F02 | §5 e §10, 03–08, 56 | Entrar, Nova conta, Recuperar, Juntar dados | Entrar, recuperar e importar sem apagar | Importação testada em memória; sem configuração os botões não aparecem (E2E). Entrar, código por email e Google não foram experimentados num servidor | Dependente de configuração |
+| F02 | §5 e §10, 03–08, 56 | Entrar, Nova conta, Recuperar, Juntar dados | Entrar, recuperar e importar sem apagar | Importação testada em memória; sem configuração os campos avisam que as contas abrem em breve. Entrar, código por email e Google não foram experimentados num servidor | Dependente de configuração |
 | F03 | §5 e §9, 10–11 | Define a meta, Nas tuas palavras | Texto livre editável, motivo e sinal opcionais | E2E «um prazo que não cabe» escreve a frase; meta livre criada no teste de ecrã | Validada |
 | F04 | §5 e §7, 11 | Define a meta | Medir de várias formas; metas abertas sem percentagem | Testes de progresso, validação e mudança de unidade | Validada |
 | F05 | §5 e §6, 12–13 | Quando tens tempo?, O teu plano | Plano semanal; prazo inviável dá opções | E2E «um prazo que não cabe dá opções, e a pessoa pode manter» | Validada |

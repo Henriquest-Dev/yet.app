@@ -1,10 +1,10 @@
 # Yet.
 
-O teu ritmo. As tuas metas. Aplicação web instalável (PWA) em React, que funciona sem conta e sem rede.
+O teu ritmo. As tuas metas. Aplicação web instalável (PWA) em React e aplicação Android, feitas do mesmo código. Funciona sem conta e sem rede.
 
 ## Começar
 
-Precisas do Node 20 ou mais recente.
+Precisas do Node 20 ou mais recente (24 para compilar o APK).
 
 ```bash
 npm ci
@@ -20,11 +20,26 @@ npm run dev          # http://localhost:5173
 | `npm run test:e2e` | Compila e percorre a aplicação no Chromium (Playwright). Na primeira vez: `npx playwright install chromium` |
 | `npm run build` | Compilação para publicar, em `dist/` |
 | `npm run preview` | Abre a compilação em http://localhost:4173 |
+| `npm run build:apk` | Prepara o projecto Android em `android/` com os ficheiros mais recentes |
 | `npm run build:demo` | Compilação com exemplos, em `dist-demo/`. Não a publiques como aplicação real |
 
 Para ver a demonstração: `npm run build:demo && npx vite preview --outDir dist-demo` e abre `/?demo` (60%), `/?demo=13` (65%) ou `/?demo&tema=escuro`. Os exemplos ficam numa base de dados separada e **não entram** na compilação normal.
 
-## Publicar gastando pouco
+## Publicar no GitHub: site e APK
+
+Cada envio para o ramo principal corre `.github/workflows/publicar.yml`: testa, compila o APK e publica o site com o APK dentro. A página «Baixar o Yet.» lê a versão e o tamanho de `baixar/yet.json`, publicado ao lado de `baixar/yet.apk`.
+
+1. **Uma vez:** *Settings → Pages → Source: GitHub Actions*. Depois, em *Actions*, volta a correr o trabalho.
+2. **Chave de assinatura:** *Settings → Secrets and variables → Actions → Secrets*, com `YET_KEYSTORE_B64` e `YET_KEYSTORE_PASSWORD`. Sem ela sai um APK de teste, com uma chave diferente de cada vez: o Android recusa instalá-lo por cima do anterior, e desinstalar apaga os registos. Guarda uma cópia: perdê-la impede actualizar a aplicação.
+3. **Contas:** no separador *Variables*, `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+
+Para criar outra chave: `keytool -genkeypair -keystore yet.keystore -alias yet -keyalg RSA -keysize 4096 -validity 10000` e `base64 -w0 yet.keystore`.
+
+Compilar no teu computador, com o Android SDK: `npm run build:apk && cd android && ./gradlew assembleRelease`.
+
+O APK pede acesso ao microfone e às notificações só quando a pessoa toca. Os lembretes são agendados no telemóvel, com 14 dias de avanço, renovados sempre que a aplicação abre.
+
+## Outros alojamentos
 
 `dist/` são só ficheiros. Serve em qualquer alojamento estático com HTTPS (o microfone, a instalação e o uso sem rede exigem HTTPS).
 
@@ -34,11 +49,11 @@ Para ver a demonstração: `npm run build:demo && npx vite preview --outDir dist
 | Vercel | Comando `npm run build`, pasta `dist`, e uma regra que envie todos os caminhos para `/index.html` |
 | Servidor próprio (nginx) | `try_files $uri /index.html;` e `Cache-Control: no-cache` em `/sw.js` |
 
-Todas as rotas têm de devolver `index.html`. Sem isso, abrir directamente `/hoje` dá erro 404 na primeira visita. A aplicação espera estar na raiz do domínio.
+Todas as rotas têm de devolver `index.html`. Sem isso, abrir directamente `/hoje` dá erro 404 na primeira visita. Se o site ficar numa pasta, compila com `VITE_BASE=/pasta/`.
 
 ## Contas e sincronização (opcional)
 
-Sem configuração, tudo fica no dispositivo e os botões de conta não aparecem. Para ligar:
+Sem configuração, tudo fica no dispositivo. As páginas de conta mostram os campos e avisam que as contas abrem em breve. Para ligar:
 
 1. Cria um projecto no [Supabase](https://supabase.com).
 2. Aplica as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push`.
@@ -58,10 +73,11 @@ Com conta, cada anexo pode ter até 50 MB.
 src/domain     regras puras: progresso, calendário, retoma, próximo passo, comparação
 src/data       base de dados local (IndexedDB), operações, cópia de segurança, demonstração
 src/cloud      conta e sincronização; só é carregado quando existe configuração
-src/platform   microfone, calendário, instalação
+src/platform   microfone, calendário, instalação, Android e permissões
 src/ui         componentes, ícones, marca e tema claro/escuro
 src/features   ecrãs, por área
 src/app        rotas, navegação e leitura única dos dados
+android        projecto Android (Capacitor)
 supabase       tabelas, regras de acesso, anexos privados e função de eliminação
 e2e            percursos no navegador
 ```

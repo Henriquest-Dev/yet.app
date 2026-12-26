@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router'
 import { registerSW } from 'virtual:pwa-register'
 import '@/ui/theme.css'
 import '@/platform/install'
+import { NATIVE, watchBack } from '@/platform/native'
 import { makeRouter } from '@/app/router'
 import { THEME_KEY } from '@/app/Shell'
 
@@ -20,6 +21,7 @@ async function start() {
       <RouterProvider router={makeRouter()} />
     </StrictMode>,
   )
+  if (NATIVE) return void watchBack()
   const update = registerSW({
     onNeedRefresh() {
       window.yetUpdate = () => void update(true)

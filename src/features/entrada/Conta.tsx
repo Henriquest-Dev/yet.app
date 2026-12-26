@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { cloudConfig } from '@/cloud/config'
+import { NATIVE } from '@/platform/native'
 import { BrandLogo } from '@/ui/brand'
 import { Button, ConfirmDialog, css, Field, LinkButton, Password, Row, Screen, Title } from '@/ui/kit'
 import { useData } from '@/app/data'
@@ -49,8 +50,24 @@ function NoAccounts({ title }: { title: string }) {
   )
 }
 
+/** Os campos já estão no lugar; enquanto o servidor não estiver ligado, a página diz isso mesmo. */
+function Soon() {
+  const { profile } = useData()
+  if (ready) return null
+  return (
+    <div className={css.stackS} style={{ margin: '16px 0 2px' }}>
+      <Row
+        icon="relogio"
+        title="As contas abrem em breve"
+        sub="Continua neste dispositivo. Já podes usar tudo."
+        to={profile.onboarded ? '/hoje' : '/inicio'}
+      />
+    </div>
+  )
+}
+
 export function Entrar() {
-  return ready ? <LoginForm /> : <NoAccounts title="Olá de novo!" />
+  return <LoginForm />
 }
 function LoginForm() {
   const navigate = useNavigate()
@@ -76,6 +93,7 @@ function LoginForm() {
           <BrandLogo width={76} />
         </div>
         <Title>Olá de novo!</Title>
+        <Soon />
         <div className={css.stack} style={{ margin: '16px 0 8px' }}>
           <Field
             label="Email"
@@ -97,7 +115,7 @@ function LoginForm() {
           <Button look="sun" type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'A entrar…' : 'Entrar'}
           </Button>
-          {(cloudConfig.google || demo) && (
+          {(cloudConfig.google || demo) && !NATIVE && (
             <Button
               look="black"
               icon={null}
@@ -118,7 +136,7 @@ function LoginForm() {
 }
 
 export function NovaConta() {
-  return ready ? <SignupForm /> : <NoAccounts title="Cria a tua conta." />
+  return <SignupForm />
 }
 function SignupForm() {
   const navigate = useNavigate()
@@ -160,6 +178,7 @@ function SignupForm() {
           <BrandLogo width={73} />
         </div>
         <Title>Cria a tua conta.</Title>
+        <Soon />
         <div className={css.stack} style={{ marginTop: 18 }}>
           <Field label="Nome" autoComplete="given-name" error={errors.name?.message} {...register('name')} />
           <Field label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />

@@ -163,7 +163,6 @@ test('descanso: nova data, progresso igual e nada em atraso', async ({ page }) =
 
 test('preferências: nome, movimento e modo escuro persistem', async ({ page }) => {
   await demo(page, '/perfil/conta')
-  await b(page, /Aspecto/).click()
   await b(page, /Escuro/)
     .first()
     .click()

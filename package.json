@@ -15,9 +15,16 @@
     "test:e2e": "npm run build && npm run build:demo && playwright test",
     "build": "tsc -b --noEmit && vite build",
     "build:demo": "vite build --mode demo --outDir dist-demo",
+    "build:apk": "VITE_APK=1 vite build --outDir dist-apk && cap sync android",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
     "@fontsource/poppins": "^6.0.0",
     "@hookform/resolvers": "^7.0.29",
     "@supabase/supabase-js": "^2.121.0",
@@ -32,6 +39,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@capacitor/cli": "^9.2.1",
     "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.63.0",

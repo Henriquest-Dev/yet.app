@@ -1,0 +1,156 @@
+.jarra {
+  --vidro: #7f929b;
+  width: min(300px, 80vw);
+  height: auto;
+  overflow: visible;
+}
+[data-theme='escuro'] .jarra {
+  --vidro: #dfeaf0;
+}
+.borda {
+  stop-color: var(--vidro);
+}
+.corpo {
+  fill: rgb(255 255 255 / 0.5);
+}
+[data-theme='escuro'] .corpo {
+  fill: rgb(255 255 255 / 0.05);
+}
+.boca {
+  fill: rgb(255 255 255 / 0.35);
+  stroke: var(--vidro);
+  stroke-width: 3;
+  stroke-opacity: 0.55;
+}
+[data-theme='escuro'] .boca {
+  fill: rgb(255 255 255 / 0.07);
+}
+.linha {
+  stroke: var(--vidro);
+  stroke-width: 2.5;
+  stroke-opacity: 0.6;
+}
+.beico {
+  stroke: color-mix(in srgb, var(--vidro) 45%, #fff);
+}
+.asaFora {
+  stroke: color-mix(in srgb, var(--vidro) 75%, #fff);
+}
+.asa {
+  stroke: color-mix(in srgb, var(--vidro) 22%, #fff);
+}
+[data-theme='escuro'] .asa {
+  stroke: #6f7a80;
+}
+
+.balanco {
+  transform-origin: 146px 240px;
+  animation: balancar 1.7s ease-in-out infinite alternate;
+}
+.boiar {
+  animation: boiar 2.6s ease-in-out infinite alternate;
+}
+.bolha {
+  animation: subir 1.6s ease-in infinite;
+}
+.calma {
+  animation-duration: 3.4s;
+}
+.anel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: anel 1.35s ease-out infinite;
+}
+.corrente {
+  stroke-dasharray: 34 20 12 26;
+  animation: correr 0.42s linear infinite;
+}
+.espuma {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: espuma 0.4s ease-in-out infinite alternate;
+}
+.gota {
+  animation: gota 0.72s linear infinite;
+}
+.enfeite {
+  transform-box: fill-box;
+  transform-origin: 60% 60%;
+  animation: enfeitar 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.brilho {
+  stroke: var(--sol-borda);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+@keyframes balancar {
+  from {
+    transform: rotate(-0.9deg);
+  }
+  to {
+    transform: rotate(0.9deg);
+  }
+}
+@keyframes boiar {
+  from {
+    transform: translateY(-3px) rotate(-9deg);
+  }
+  to {
+    transform: translateY(4px) rotate(9deg);
+  }
+}
+@keyframes subir {
+  from {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(-70px);
+    opacity: 0.5;
+  }
+}
+@keyframes anel {
+  from {
+    transform: scale(0.15);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+@keyframes correr {
+  to {
+    stroke-dashoffset: -92;
+  }
+}
+@keyframes espuma {
+  from {
+    transform: scale(0.85);
+  }
+  to {
+    transform: scale(1.2);
+  }
+}
+@keyframes gota {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  45% {
+    transform: translate(calc(var(--x) * 0.55), var(--h));
+  }
+  to {
+    transform: translate(var(--x), 2px);
+    opacity: 0;
+  }
+}
+@keyframes enfeitar {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}

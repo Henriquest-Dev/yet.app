@@ -1,3 +1,4 @@
+import { NATIVE, shareFile } from '@/platform/native'
 import { strFromU8, strToU8, unzip, zip } from 'fflate'
 import { z } from 'zod'
 import { db, SYNCED, currentAccount, type SyncedTable } from './db'
@@ -206,6 +207,7 @@ export async function restoreData(p: RestorePreview) {
 }
 
 export function download(blob: Blob, name: string) {
+  if (NATIVE) return void shareFile(blob, name).catch((e) => console.error(e))
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

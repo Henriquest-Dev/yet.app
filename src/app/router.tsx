@@ -9,4 +9,4 @@ export const routes = [
     children: ROUTES.map((r) => ({ path: r.path, element: r.open ? r.page : <Private>{r.page}</Private> })),
   },
 ]
-export const makeRouter = () => createBrowserRouter(routes)
+export const makeRouter = () => createBrowserRouter(routes, { basename: import.meta.env.BASE_URL })

@@ -40,9 +40,10 @@ export default function Hoje() {
   const mood = next.state?.mood
   return (
     <Screen area className={cx(s.page, css.wide)}>
-      <div className={css.between} style={{ marginBottom: 14 }}>
+      <div className={s.dayRow}>
         <p className={css.eyebrow}>{fullDay(d.today)}</p>
         <Link to="/estado" className={s.mood}>
+          <LineFace mood={mood ?? 4} size={24} />
           {mood ? MOODS[mood].feel : 'Como estás?'}
         </Link>
       </div>

@@ -1,0 +1,100 @@
+name: Publicar site e APK
+
+on:
+  push:
+    branches: [claude/gracious-dijkstra-fn7wui, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+env:
+  # Endereço e chave PÚBLICA do Supabase. Ficam em Settings > Secrets and variables > Actions > Variables.
+  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+  VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+  VITE_SUPABASE_GOOGLE: ${{ vars.VITE_SUPABASE_GOOGLE }}
+  YET_VERSION: 1.0.${{ github.run_number }}
+  YET_BUILD: ${{ github.run_number }}
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    env:
+      # Os testes correm sempre sem servidor de contas.
+      VITE_SUPABASE_URL: ''
+      VITE_SUPABASE_ANON_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx tsc -b --noEmit
+      - run: npx eslint .
+      - run: npx vitest run
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --trace off
+
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci
+      - run: npm run build:apk
+      - name: Compilar e assinar
+        env:
+          CHAVE: ${{ secrets.YET_KEYSTORE_B64 }}
+          YET_KEYSTORE_PASSWORD: ${{ secrets.YET_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$CHAVE" ]; then
+            echo "$CHAVE" | base64 -d > "$RUNNER_TEMP/yet.keystore"
+            export YET_KEYSTORE="$RUNNER_TEMP/yet.keystore"
+          else
+            echo "::warning::Sem chave de assinatura: este APK é só de teste e não se actualiza por cima do anterior."
+          fi
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/yet.keystore"
+          mkdir -p ../baixar
+          cp app/build/outputs/apk/release/app-release.apk ../baixar/yet.apk
+          cd ../baixar
+          printf '{"versao":"%s","bytes":%s}' "$YET_VERSION" "$(stat -c %s yet.apk)" > yet.json
+          cat yet.json
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs yet.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: baixar }
+
+  site:
+    needs: [testes, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+      # No GitHub Pages, um endereço interno aberto directamente passa por esta página.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: dist/baixar }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: pages
+        uses: actions/deploy-pages@v4

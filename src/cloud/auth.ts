@@ -42,7 +42,7 @@ export const signInGoogle = () =>
   call(() =>
     supabase().auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${location.origin}/conta/importar` },
+      options: { redirectTo: `${location.origin}${import.meta.env.BASE_URL}conta/importar` },
     }),
   )
 export async function signUp(name: string, email: string, password: string): Promise<Result & { needsCode?: boolean }> {

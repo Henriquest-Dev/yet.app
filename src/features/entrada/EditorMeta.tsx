@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { takeOff } from '@/ui/takeoff'
 import { useFieldArray, useForm, useWatch, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -147,6 +148,7 @@ function Flow({ initial, draftKey, first }: { initial: GoalForm; draftKey: strin
   const min = first ? 1 : 3
   const step = Math.min(5, Math.max(min, Number(params.get('passo')) || min))
   const go = (n: number) => {
+    if (n > step) takeOff()
     setParams({ passo: String(n) })
     window.scrollTo(0, 0)
   }
@@ -162,6 +164,7 @@ function Flow({ initial, draftKey, first }: { initial: GoalForm; draftKey: strin
       onCreated={(id) => {
         saving.current = false
         void dropDraft(draftKey)
+        takeOff()
         navigate(`/ponto-de-partida/${id}`, { replace: true })
       }}
     />

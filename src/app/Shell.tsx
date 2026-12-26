@@ -7,8 +7,9 @@ import { Icon } from '@/ui/icons'
 import { Button, css, LinkButton, Screen, Title } from '@/ui/kit'
 import { ToastProvider, useToast } from '@/ui/toast'
 import { addMinutes, hourIn, nowIso } from '@/domain/calendar'
-import { dueReminders } from '@/domain/reminding'
+import { dueReminders, upcomingReminders } from '@/domain/reminding'
 import { saveReminder } from '@/data/repo'
+import { darkBars, NATIVE, noticePermission, planNotices } from '@/platform/native'
 import { requestSync } from '@/cloud/state'
 
 export function Shell() {
@@ -83,6 +84,7 @@ function Appearance() {
       document
         .querySelector('meta[name=theme-color]')
         ?.setAttribute('content', now === 'escuro' ? '#141414' : '#FCFCFA')
+      if (NATIVE) darkBars(now === 'escuro')
       try {
         localStorage.setItem(THEME_KEY, now)
       } catch {
@@ -112,6 +114,8 @@ function Background() {
   useEffect(() => {
     if (busy) return
     const check = async () => {
+      // No Android com avisos activos, é o próprio telemóvel que os dá.
+      if (NATIVE && (await noticePermission()) === 'granted') return
       const x = latest.current
       for (const r of dueReminders({ ...x, hour: hourIn(x.profile.tz), now: nowIso() })) {
         const goal = x.goals.find((g) => g.id === r.goalId)
@@ -129,7 +133,7 @@ function Background() {
           if (reg)
             await reg.showNotification('Yet.', {
               body,
-              icon: '/icons/icon-192.png',
+              icon: import.meta.env.BASE_URL + 'icons/icon-192.png',
               tag: goal.id,
               data: { url: '/hoje' },
             })
@@ -145,6 +149,18 @@ function Background() {
     const t = setInterval(() => void check().catch(() => {}), 30_000)
     return () => clearInterval(t)
   }, [busy, show])
+
+  useEffect(() => {
+    if (!NATIVE) return
+    const plan = () => {
+      const x = latest.current
+      void planNotices(upcomingReminders({ ...x, tz: x.profile.tz, now: Date.now() }))
+    }
+    plan()
+    // Voltar à aplicação renova a quinzena de avisos.
+    document.addEventListener('visibilitychange', plan)
+    return () => document.removeEventListener('visibilitychange', plan)
+  }, [d.reminders, d.goals, d.plans, d.sessions, d.rests, d.today, d.profile.tz])
 
   useEffect(() => void requestSync(), [d.pending])
   useEffect(() => {
@@ -191,7 +207,7 @@ export function Broken() {
         footer={
           <>
             <Button onClick={() => location.reload()}>Tentar novamente</Button>
-            <LinkButton onClick={() => location.assign('/hoje')}>Voltar a Hoje</LinkButton>
+            <LinkButton onClick={() => location.assign(`${import.meta.env.BASE_URL}hoje`)}>Voltar a Hoje</LinkButton>
           </>
         }
       >

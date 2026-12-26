@@ -1,0 +1,10 @@
+{
+  "appId": "app.yet.ritmo",
+  "appName": "Yet.",
+  "webDir": "dist-apk",
+  "android": { "backgroundColor": "#FCFCFA" },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": true },
+    "LocalNotifications": { "smallIcon": "ic_aviso", "iconColor": "#141414" }
+  }
+}

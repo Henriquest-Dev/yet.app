@@ -22,7 +22,6 @@ import Retoma, { Descanso } from '@/features/retoma/Retoma'
 import {
   Arquivo,
   Eliminar,
-  Instalar,
   Lembretes,
   Perfil,
   Preferencias,
@@ -30,6 +29,8 @@ import {
   Restaurar,
   SemLigacao,
 } from '@/features/perfil/Perfil'
+import { Instalar } from '@/features/perfil/Baixar'
+import { Permissoes } from '@/features/perfil/Permissoes'
 
 /** As cinco áreas da barra flutuante. Só nestas páginas é que ela aparece. */
 export const AREAS: { path: string; name: string; icon: IconName }[] = [
@@ -48,6 +49,7 @@ export const ROUTES: { path: string; page: ReactNode; open?: boolean }[] = [
   { path: '/conta/importar', page: <ImportarLocal />, open: true },
   { path: '/recuperar', page: <Recuperar />, open: true },
   { path: '/restaurar', page: <Restaurar />, open: true },
+  { path: '/permissoes', page: <Permissoes />, open: true },
   { path: '/inicio', page: <EditorMeta first />, open: true },
   { path: '/perfil/termos', page: <Termos />, open: true },
   { path: '/ponto-de-partida/:goalId', page: <PontoDePartida /> },

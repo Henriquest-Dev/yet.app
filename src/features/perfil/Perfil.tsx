@@ -15,63 +15,96 @@ import {
   Sheet,
   Title,
 } from '@/ui/kit'
-import { BrandIcon } from '@/ui/brand'
 import { Icon } from '@/ui/icons'
 import { addDays, cityOf, dayIn, deviceTz, hourLabel, isTimeZone, monthName, shortDay } from '@/domain/calendar'
 import { currentAccount, DEMO, LOCAL, switchAccount } from '@/data/db'
 import { clearMoods, eraseAll, saveProfile, saveReminder, setGoalStatus, updateGoal, YetError } from '@/data/repo'
-import { download, exportData, readBackup, restoreData, type RestorePreview } from '@/data/backup'
+import { download, readBackup, restoreData, type RestorePreview } from '@/data/backup'
 import { toCalendar } from '@/platform/calendar'
-import { install, useInstall } from '@/platform/install'
-import { cloudConfig } from '@/cloud/config'
+import { useInstall } from '@/platform/install'
+import { askNotices, NATIVE, noticePermission, type Permission } from '@/platform/native'
 import { isRemote, requestSync, useSyncState } from '@/cloud/state'
 import { useToast } from '@/ui/toast'
 import type { Theme } from '@/domain/types'
 import { AudioCard, dateText, KIND_ICON, PickerBox } from '../shared'
 import { NotFound } from '../entrada/Outros'
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+import { Group, Hero, Switch } from './partes'
+import { exportNow, plural } from './exportar'
+import s from './definicoes.module.css'
 
 export function Perfil() {
   const d = useData()
   const { profile } = d
   const [edit, setEdit] = useState(false)
   const active = d.goals.filter((g) => g.status === 'activa').length
-  const since = monthName(dayIn(profile.tz, profile.createdAt))
+  const days = new Set(d.sessions.filter((x) => x.state === 'concluida').map((x) => x.day)).size
   const on = d.reminders.filter((r) => r.on)
-  const installed = useInstall() === 'instalada'
+  const account = currentAccount() !== LOCAL
+  const installed = useInstall() === 'instalada' || NATIVE
   return (
     <Screen area>
       <Title>O teu perfil.</Title>
-      <section className={cx(css.card, css.sunCard)} style={{ margin: '16px 0 11px', minHeight: 102 }}>
-        <div className={css.between}>
-          <h2 className={css.h2}>{profile.fullName || profile.name || 'O teu nome'}</h2>
-          <button
-            type="button"
-            className={css.round}
-            style={{ background: '#fff', color: '#141414' }}
-            aria-label="Editar nome e fotografia"
-            onClick={() => setEdit(true)}
-          >
-            <Icon name="lapis" />
+      <section className={s.me}>
+        <div className={s.who}>
+          <button type="button" className={s.photo} aria-label="Editar nome e fotografia" onClick={() => setEdit(true)}>
+            {profile.photo ? (
+              <img src={profile.photo} alt="" />
+            ) : (
+              !initialsOf(profile.fullName || profile.name) && <Icon name="pessoa" size={32} />
+            )}
+            <i>
+              <Icon name="lapis" size={16} />
+            </i>
           </button>
+          <div>
+            <h2 className={css.h2}>{profile.fullName || profile.name || 'O teu nome'}</h2>
+            <p>Desde {monthName(dayIn(profile.tz, profile.createdAt))}</p>
+          </div>
         </div>
-        <p className={css.note}>
-          Desde {since} • {plural(active, 'meta activa', 'metas activas')}
-        </p>
+        <dl className={s.stats}>
+          {(
+            [
+              [active, active === 1 ? 'meta' : 'metas'],
+              [days, days === 1 ? 'dia feito' : 'dias feitos'],
+              [d.records.length, d.records.length === 1 ? 'registo' : 'registos'],
+            ] as const
+          ).map(([n, text]) => (
+            <div key={text}>
+              <dt>{text}</dt>
+              <dd>{n}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
-      <div className={css.list}>
+      <Group title="O teu ritmo">
         <Row
           icon="sino"
           title="Lembretes"
           sub={on[0] ? `${hourLabel(on[0].hour)} • ${on[0].daily ? 'Todos os dias' : 'Dias de prática'}` : 'Desligados'}
           to="/perfil/lembretes"
         />
-        <Row icon="cadeado" title="Privacidade e dados" to="/perfil/privacidade" />
-        <Row icon="alvo" title="Metas arquivadas" to="/perfil/arquivo" />
-        {!installed && <Row icon="mais" title="Instalar o Yet" to="/perfil/instalar" />}
-        <Row icon="pessoa" title="Conta e preferências" to="/perfil/conta" />
-      </div>
+        <Row icon="alvo" title="Metas arquivadas" sub="O que já guardaste" to="/perfil/arquivo" />
+      </Group>
+      <Group title="Tu e o Yet.">
+        <Row
+          icon="pessoa"
+          title="Conta e preferências"
+          sub={account ? 'Com conta' : 'Aspecto, idioma e fuso'}
+          to="/perfil/conta"
+        />
+        <Row
+          icon="cadeado"
+          title="Privacidade e dados"
+          sub="O que guardas e por quanto tempo"
+          to="/perfil/privacidade"
+        />
+        <Row icon="certo" title="Permissões" sub="Notificações e microfone" to="/permissoes" />
+      </Group>
+      {!installed && (
+        <Group title="No telemóvel">
+          <Row icon="baixar" title="Baixar o Yet." sub="Android e iPhone" to="/perfil/instalar" />
+        </Group>
+      )}
       {edit && <NameSheet onClose={() => setEdit(false)} />}
     </Screen>
   )
@@ -162,15 +195,16 @@ export function Lembretes() {
     setGoalId(id)
     setF({ on: r?.on ?? false, hour: r?.hour ?? '18:30', daily: r?.daily ?? false })
   }
-  const canNotify = 'Notification' in window
+  const [allowed, setAllowed] = useState<Permission>('prompt')
+  useEffect(() => void noticePermission().then(setAllowed), [])
   const save = async () => {
     // A permissão só é pedida aqui, depois de a pessoa activar o lembrete e confirmar.
-    if (f.on && canNotify && Notification.permission === 'default')
-      await Notification.requestPermission().catch(() => {})
+    const now = f.on ? await askNotices() : allowed
+    setAllowed(now)
     await attempt(
       () => saveReminder(goalId, { ...f, snoozedUntil: null, lastDay: null }),
       f.on
-        ? canNotify && Notification.permission === 'granted'
+        ? now === 'granted'
           ? 'Horário guardado.'
           : 'Horário guardado. O aviso aparece dentro do Yet.'
         : 'Lembrete desligado.',
@@ -197,8 +231,12 @@ export function Lembretes() {
     )
   return (
     <Screen top="Lembretes" back="/perfil" footer={<Button onClick={() => void save()}>Guardar horário</Button>}>
-      <Title>Quando queres um toque?</Title>
-      <div className={css.list} style={{ marginTop: 16 }}>
+      <Hero
+        title="Quando queres um toque?"
+        text={f.on ? 'Um aviso leve, à tua hora.' : 'Sem pressa. Ligas quando fizer sentido.'}
+        pose="falar"
+      />
+      <div className={css.list}>
         {ranked.length > 1 && (
           <Chips
             label="Meta"
@@ -213,6 +251,7 @@ export function Lembretes() {
           sub={f.on ? 'Activados' : 'Desligados'}
           choice
           on={f.on}
+          end={<Switch on={f.on} />}
           onClick={() => setF({ ...f, on: !f.on })}
         />
         {f.on && (
@@ -255,13 +294,20 @@ export function Lembretes() {
         )}
         <p className={css.text}>Podes desligar os avisos a qualquer momento.</p>
         {saved?.on && (
-          <Row icon="relogio" title="Pôr no meu calendário" sub="Avisa mesmo com o Yet. fechado." onClick={calendar} />
+          <Row
+            icon="relogio"
+            title="Pôr no meu calendário"
+            sub={NATIVE ? 'Fica também na tua agenda.' : 'Avisa mesmo com o Yet. fechado.'}
+            onClick={calendar}
+          />
         )}
         {f.on && (
           <p className={css.note}>
-            {canNotify && Notification.permission === 'denied'
-              ? 'As notificações estão bloqueadas no navegador. O aviso aparece quando o Yet. estiver aberto.'
-              : 'O aviso chega quando o Yet. está aberto. Para avisos com ele fechado, usa o calendário.'}
+            {allowed === 'denied'
+              ? `As notificações estão bloqueadas ${NATIVE ? 'nas definições do telemóvel' : 'no navegador'}. O aviso aparece quando o Yet. estiver aberto.`
+              : NATIVE
+                ? 'O aviso chega mesmo com o Yet. fechado. O Android pode atrasá-lo alguns minutos.'
+                : 'O aviso chega quando o Yet. está aberto. Para avisos com ele fechado, usa o calendário.'}
           </p>
         )}
       </div>
@@ -280,7 +326,7 @@ export function Privacidade() {
   const d = useData()
   const { profile } = d
   const { attempt, show } = useToast()
-  const [open, setOpen] = useState<'registos' | 'estado' | 'permissoes' | null>(null)
+  const [open, setOpen] = useState<'registos' | 'estado' | null>(null)
   const current = !profile.moodHistory ? 'nao' : profile.moodDays ? String(profile.moodDays) : 'sempre'
   const [keep, setKeep] = useState(current)
   const [wipe, setWipe] = useState(false)
@@ -304,11 +350,8 @@ export function Privacidade() {
   }[keep]
   return (
     <Screen top="Privacidade" back="/perfil" footer={<Button onClick={() => void save()}>Guardar preferências</Button>}>
-      <Title>Os teus dados.</Title>
-      <p className={css.text} style={{ margin: '14px 0 20px' }}>
-        Escolhe o que guardas e durante quanto tempo.
-      </p>
-      <div className={css.list}>
+      <Hero title="Os teus dados." text="Escolhe o que guardas e durante quanto tempo." pose="descanso" />
+      <Group title="O que guardas">
         <Row
           icon="cadeado"
           title="Registos privados"
@@ -316,16 +359,24 @@ export function Privacidade() {
           onClick={() => setOpen('registos')}
         />
         <Row icon="estrela" title="Histórico do estado" sub={keepText} onClick={() => setOpen('estado')} />
-        <Row icon="microfone" title="Permissões" sub="Microfone e câmara" onClick={() => setOpen('permissoes')} />
-        <Row icon="seta" title="Exportar os meus dados" onClick={() => void exportNow(attempt, show)} />
+        <Row icon="microfone" title="Permissões" sub="Notificações e microfone" to="/permissoes" />
+        {remote && <SyncRow />}
+      </Group>
+      <Group title="Levar ou apagar">
         <Row
-          icon="fechar"
+          icon="baixar"
+          title="Exportar os meus dados"
+          sub="Uma cópia tua, num ficheiro"
+          onClick={() => void exportNow(attempt, show)}
+        />
+        <Row icon="livro" title="Restaurar uma cópia" sub="Trazer dados de outro aparelho" to="/restaurar" />
+        <Row
+          icon="lixo"
           title={remote ? 'Eliminar a minha conta' : 'Eliminar os meus dados'}
           sub="Pedir confirmação antes de apagar"
           to="/perfil/eliminar"
         />
-        {remote && <SyncRow />}
-      </div>
+      </Group>
       {open === 'registos' && <RecordsSheet onClose={() => setOpen(null)} />}
       {open === 'estado' && (
         <Sheet title="Histórico do estado" onClose={() => setOpen(null)}>
@@ -344,7 +395,6 @@ export function Privacidade() {
           </div>
         </Sheet>
       )}
-      {open === 'permissoes' && <PermissionsSheet onClose={() => setOpen(null)} />}
       {wipe && (
         <ConfirmDialog
           title="Apagar o histórico?"
@@ -360,16 +410,6 @@ export function Privacidade() {
       )}
     </Screen>
   )
-}
-async function exportNow(attempt: ReturnType<typeof useToast>['attempt'], show: ReturnType<typeof useToast>['show']) {
-  show('A preparar a cópia…')
-  const pack = await attempt(exportData)
-  if (!pack) return false
-  download(pack.blob, pack.name)
-  show(
-    `Cópia pronta: ${plural(pack.counts.registos, 'registo', 'registos')} e ${plural(pack.counts.anexos, 'ficheiro', 'ficheiros')}.`,
-  )
-  return true
 }
 function RecordsSheet({ onClose }: { onClose: () => void }) {
   const d = useData()
@@ -406,35 +446,6 @@ function RecordsSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
   )
 }
-function PermissionsSheet({ onClose }: { onClose: () => void }) {
-  const [state, setState] = useState<Record<string, string>>({})
-  useEffect(() => {
-    for (const name of ['microphone', 'camera', 'notifications'])
-      void navigator.permissions
-        ?.query({ name: name as PermissionName })
-        .then((r) => setState((s) => ({ ...s, [name]: r.state })))
-        .catch(() => {})
-  }, [])
-  const text = (k: string) =>
-    ({ granted: 'Permitido', denied: 'Bloqueado', prompt: 'Pergunta quando for preciso' })[state[k] ?? ''] ??
-    'Pergunta quando for preciso'
-  return (
-    <Sheet title="Permissões" onClose={onClose}>
-      <div className={css.stack}>
-        <div className={css.list}>
-          <Row icon="microfone" title="Microfone" sub={text('microphone')} end={null} />
-          <Row icon="camara" title="Câmara" sub="Usa a câmara do teu aparelho ao escolher um ficheiro." end={null} />
-          <Row icon="sino" title="Notificações" sub={text('notifications')} end={null} />
-        </div>
-        <p className={css.text}>
-          O microfone só é pedido quando tocas em gravar e desliga-se quando terminas. Para retirar uma permissão, abre
-          as definições do site no teu navegador, junto ao endereço.
-        </p>
-      </div>
-    </Sheet>
-  )
-}
-
 const SYNC_TEXT = {
   local: 'Guardado neste dispositivo',
   'a-sincronizar': 'A sincronizar…',
@@ -501,14 +512,14 @@ export function SemLigacao() {
 const THEMES: [Theme, string][] = [
   ['claro', 'Claro'],
   ['escuro', 'Escuro'],
-  ['sistema', 'Seguir o dispositivo'],
+  ['sistema', 'Automático'],
 ]
 export function Preferencias() {
   const d = useData()
   const { profile } = d
   const navigate = useNavigate()
   const { attempt, show } = useToast()
-  const [open, setOpen] = useState<'nome' | 'idioma' | 'fuso' | 'movimento' | 'aspecto' | null>(null)
+  const [open, setOpen] = useState<'nome' | 'idioma' | 'fuso' | 'movimento' | null>(null)
   const [query, setQuery] = useState('')
   const [leaving, setLeaving] = useState(false)
   const account = currentAccount()
@@ -537,46 +548,68 @@ export function Preferencias() {
       top="Conta"
       back="/perfil"
       footer={
-        signedIn ? (
-          <Button onClick={() => (d.pending ? setLeaving(true) : void leave())}>Terminar sessão</Button>
-        ) : cloudConfig.ready ? (
-          <Button to="/entrar">Entrar ou criar conta</Button>
-        ) : null
+        signedIn ? <Button onClick={() => (d.pending ? setLeaving(true) : void leave())}>Terminar sessão</Button> : null
       }
     >
-      <Title>Preferências.</Title>
-      <div className={css.list} style={{ marginTop: 16 }}>
+      <Hero title="Ao teu gosto." text="A tua conta, as cores e o que fica ligado." pose="aviao" />
+      <Group title="Conta">
         <Row
           icon="pessoa"
           title={profile.fullName || profile.name || 'O teu nome'}
           sub="Editar nome e fotografia"
           onClick={() => setOpen('nome')}
         />
+        {!signedIn && (
+          <Row
+            icon="cadeado"
+            title="Entrar ou criar conta"
+            sub="Para teres tudo em mais do que um aparelho"
+            to="/conta/nova"
+          />
+        )}
+      </Group>
+      <section className={s.section}>
+        <h2>Aspecto</h2>
+        <div className={s.looks} role="group" aria-label="Aspecto">
+          {THEMES.map(([v, name]) => (
+            <button
+              key={v}
+              type="button"
+              className={cx(s.look, profile.theme === v && s.lookOn)}
+              aria-pressed={profile.theme === v}
+              onClick={() => set({ theme: v })}
+            >
+              <span className={cx(s.mini, v !== 'claro' && s[v])} aria-hidden="true">
+                <i />
+                <i />
+              </span>
+              {name}
+            </button>
+          ))}
+        </div>
+      </section>
+      <Group title="Região">
         <Row icon="lapis" title="Português" sub="Idioma" onClick={() => setOpen('idioma')} />
         <Row icon="relogio" title={cityOf(profile.tz)} sub="Fuso horário" onClick={() => setOpen('fuso')} />
-        <Row
-          icon="pausa"
-          title="Reduzir movimento"
-          sub={profile.reduceMotion ? 'Sempre' : 'Seguir o dispositivo'}
-          onClick={() => setOpen('movimento')}
-        />
-        <Row
-          icon="lua"
-          title="Aspecto"
-          sub={THEMES.find(([t]) => t === profile.theme)?.[1]}
-          onClick={() => setOpen('aspecto')}
-        />
+      </Group>
+      <Group title="No uso">
         <Row
           icon="estrela"
           title="Outras ideias nas sessões"
           sub={profile.surprises ? 'Ligadas' : 'Desligadas'}
           choice
           on={profile.surprises}
-          end={profile.surprises ? 'certo' : null}
+          end={<Switch on={profile.surprises} />}
           onClick={() => void attempt(() => saveProfile({ surprises: !profile.surprises }))}
         />
+        <Row
+          icon="pausa"
+          title="Reduzir movimento"
+          sub={profile.reduceMotion ? 'Sempre' : 'Seguir o dispositivo'}
+          onClick={() => setOpen('movimento')}
+        />
         <Row icon="livro" title="Termos e privacidade" to="/perfil/termos" />
-      </div>
+      </Group>
       {open === 'nome' && <NameSheet onClose={() => setOpen(null)} />}
       {open === 'idioma' && (
         <Sheet title="Idioma" onClose={() => setOpen(null)}>
@@ -633,15 +666,6 @@ export function Preferencias() {
           </div>
         </Sheet>
       )}
-      {open === 'aspecto' && (
-        <Sheet title="Aspecto" onClose={() => setOpen(null)}>
-          <div className={css.list}>
-            {THEMES.map(([t, name]) => (
-              <Row key={t} icon="lua" title={name} choice on={profile.theme === t} onClick={() => set({ theme: t })} />
-            ))}
-          </div>
-        </Sheet>
-      )}
       {leaving && (
         <Sheet title="Há alterações por sincronizar" onClose={() => setLeaving(false)}>
           <div className={css.stack}>
@@ -657,74 +681,6 @@ export function Preferencias() {
           </div>
         </Sheet>
       )}
-    </Screen>
-  )
-}
-
-// ————— Instalar —————
-const STEPS = {
-  android: [
-    ['Abre o menu do navegador', ''],
-    ['Procura a opção de instalação', 'Ou adiciona ao ecrã inicial.'],
-    ['Confirma o nome Yet.', ''],
-  ],
-  iphone: [
-    ['Toca em Partilhar', 'No Safari, no fundo do ecrã.'],
-    ['Escolhe «Adicionar ao ecrã principal»', ''],
-    ['Confirma o nome Yet.', ''],
-  ],
-} as const
-export function Instalar() {
-  const state = useInstall()
-  const navigate = useNavigate()
-  const [os, setOs] = useState<keyof typeof STEPS>(
-    /iPhone|iPad|Macintosh.*Mobile/.test(navigator.userAgent) ? 'iphone' : 'android',
-  )
-  if (state === 'instalada')
-    return (
-      <Screen top="Instalação" back="/perfil" footer={<Button to="/perfil">Concluir</Button>}>
-        <Title>O Yet. já está instalado.</Title>
-      </Screen>
-    )
-  return (
-    <Screen
-      top="Instalação"
-      back="/perfil"
-      footer={
-        state === 'pronta' ? (
-          <Button onClick={() => void install().then((ok) => ok && navigate('/perfil'))}>Instalar agora</Button>
-        ) : (
-          <Button to="/perfil">Concluir</Button>
-        )
-      }
-    >
-      <div className={css.center} style={{ display: 'grid', justifyItems: 'center' }}>
-        <div style={{ margin: '18px 0 16px' }}>
-          <BrandIcon size={118} />
-        </div>
-        <Title>O Yet no teu ecrã inicial.</Title>
-        <p className={css.text} style={{ margin: '14px 0 20px' }}>
-          Abre a aplicação directamente pelo ícone.
-        </p>
-      </div>
-      <Chips
-        label="O teu telemóvel"
-        options={
-          [
-            ['android', 'Android'],
-            ['iphone', 'iPhone'],
-          ] as const
-        }
-        value={os}
-        onChange={setOs}
-      />
-      <ol className={css.list} style={{ marginTop: 18 }}>
-        {STEPS[os].map(([t, s], i) => (
-          <li key={t}>
-            <Row icon={<span>{i + 1}</span>} title={t} sub={s} end={null} />
-          </li>
-        ))}
-      </ol>
     </Screen>
   )
 }
@@ -750,13 +706,17 @@ export function Arquivo() {
   }
   return (
     <Screen top="Metas arquivadas" back="/perfil">
-      <Title>O que guardaste.</Title>
-      {!goal ? (
-        <p className={css.text} style={{ marginTop: 16 }}>
-          Ainda não arquivaste metas. Quando o fizeres, ficam aqui com todos os registos.
-        </p>
-      ) : (
-        <div className={css.list} style={{ marginTop: 16 }}>
+      <Hero
+        title="O que guardaste."
+        text={
+          goal
+            ? 'Podes voltar a qualquer uma.'
+            : 'Ainda não arquivaste metas. Quando o fizeres, ficam aqui com todos os registos.'
+        }
+        pose="conquista"
+      />
+      {goal && (
+        <div className={css.list}>
           {list.map((g) => (
             <Row
               key={g.id}
@@ -897,7 +857,15 @@ export function Restaurar() {
         )
       }
     >
-      <Title>{p ? 'Confirma o que vem na cópia.' : 'Traz os teus dados.'}</Title>
+      <Hero
+        title={p ? 'Confirma o que vem na cópia.' : 'Traz os teus dados.'}
+        text={
+          p
+            ? undefined
+            : 'Escolhe o ficheiro .zip que exportaste do Yet. Mostramos o conteúdo antes de mudar qualquer coisa.'
+        }
+        pose="descanso"
+      />
       <input
         ref={input}
         type="file"
@@ -909,12 +877,8 @@ export function Restaurar() {
           e.target.value = ''
         }}
       />
-      {!p ? (
-        <p className={css.text} style={{ marginTop: 14 }}>
-          Escolhe o ficheiro .zip que exportaste do Yet. Mostramos o conteúdo antes de mudar qualquer coisa.
-        </p>
-      ) : (
-        <div className={css.list} style={{ marginTop: 16 }}>
+      {p && (
+        <div className={css.list}>
           <Row icon="relogio" title={`Exportada a ${shortDay(p.exportedAt.slice(0, 10))}`} end={null} />
           <Row
             icon="alvo"

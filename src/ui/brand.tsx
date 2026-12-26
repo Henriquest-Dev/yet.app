@@ -36,7 +36,7 @@ export function BrandLogo({ width = 58, className }: { width?: number; className
 }
 
 export function BrandIcon({ size = 118 }: { size?: number }) {
-  return <img src="/marca/Icone.svg" width={size} height={size} alt="" />
+  return <img src={`${import.meta.env.BASE_URL}marca/Icone.svg`} width={size} height={size} alt="" />
 }
 
 const POSES = { aviao, falar, descanso, conquista }
@@ -48,6 +48,13 @@ const TRIM: Record<Pose, [x: number, y: number, w: number, h: number]> = {
   descanso: [36, 54, 579, 557],
   conquista: [79, 15, 478, 584],
 }
+/** Cada figura mexe-se à sua maneira: voa, conversa, respira ou festeja. */
+const LIFE: Record<Pose, string | undefined> = {
+  aviao: css.float,
+  falar: css.talk,
+  descanso: css.breathe,
+  conquista: css.cheer,
+}
 /** Decorativa: os leitores de ecrã ignoram-na. */
 export function CharacterPose({ pose, size, className }: { pose: Pose; size?: number; className?: string }) {
   if (!size)
@@ -57,7 +64,8 @@ export function CharacterPose({ pose, size, className }: { pose: Pose; size?: nu
   const [x, y, w, h] = TRIM[pose]
   return (
     <div
-      className={`${css.poseBox} ${className ?? ''}`}
+      className={`${css.poseBox} ${LIFE[pose] ?? ''} ${className ?? ''}`}
+      data-aviao={pose === 'aviao' || undefined}
       style={{ width: (size * w) / 627, height: (size * h) / 627 }}
       aria-hidden="true"
     >

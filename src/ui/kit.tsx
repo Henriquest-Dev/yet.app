@@ -5,6 +5,7 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
+  type ReactElement,
   type ReactNode,
   type Ref,
   type TextareaHTMLAttributes,
@@ -192,7 +193,7 @@ interface RowProps {
   on?: boolean
   /** Escolha entre opções: anuncia o estado em vez de só o desenhar. */
   choice?: boolean
-  end?: IconName | null
+  end?: IconName | ReactElement | null
   className?: string
 }
 export function Row({ icon, title, sub, to, onClick, on, choice, end, className }: RowProps) {
@@ -203,7 +204,7 @@ export function Row({ icon, title, sub, to, onClick, on, choice, end, className 
         <b>{title}</b>
         {sub && <small>{sub}</small>}
       </span>
-      {end !== null && <Icon name={end ?? (on ? 'certo' : 'abrir')} />}
+      {end !== null && (typeof end === 'object' ? end : <Icon name={end ?? (on ? 'certo' : 'abrir')} />)}
     </>
   )
   const cls = cx(css.row, on && css.rowOn, className)
