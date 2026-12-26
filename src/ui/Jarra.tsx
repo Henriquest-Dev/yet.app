@@ -1,273 +1,139 @@
 import { cx } from './kit'
 import css from './jarra.module.css'
 
-const CX = 146
-const EMPTY = 336
-const FULL = 134
-/** Perfil do vidro, em duas curvas: gargalo e barriga. */
-const SIDE = [
-  [
-    [72, 88],
-    [73, 128],
-    [47, 158],
-    [46, 222],
-  ],
-  [
-    [46, 222],
-    [45, 288],
-    [58, 334],
-    [82, 346],
-  ],
-] as const
-const at = (p: readonly (readonly [number, number])[], t: number, axis: 0 | 1) => {
-  const u = 1 - t
-  return u * u * u * p[0]![axis] + 3 * u * u * t * p[1]![axis] + 3 * u * t * t * p[2]![axis] + t * t * t * p[3]![axis]
-}
-/** Meia largura do interior a uma certa altura: a superfície do sumo abre e fecha com a jarra. */
-function halfWidth(y: number) {
-  const curve = y < 222 ? SIDE[0] : SIDE[1]
-  let a = 0
-  let b = 1
-  for (let i = 0; i < 18; i++) {
-    const m = (a + b) / 2
-    if (at(curve, m, 1) < y) a = m
-    else b = m
-  }
-  return CX - at(curve, a, 0) - 6
-}
-const right = (x: number) => 2 * CX - x
-const GLASS = `M72 88C73 128 47 158 46 222C45 288 58 334 82 346Q${CX} 364 ${right(82)} 346C${right(58)} 334 ${right(45)} 288 ${right(46)} 222C${right(47)} 158 ${right(73)} 128 ${right(72)} 88`
-const INSIDE = `M78 88C79 130 53 160 52 222C51 284 63 327 86 337Q${CX} 354 ${right(86)} 337C${right(63)} 327 ${right(51)} 284 ${right(52)} 222C${right(53)} 160 ${right(79)} 130 ${right(78)} 88Z`
+const EMPTY = 306
+const FULL = 150
+const BODY = 'M80 116C84 152 60 178 60 230C60 288 74 318 98 318H202C226 318 240 288 240 230C240 178 216 152 220 116Z'
 
-const Slice = () => (
-  <>
-    <circle r="27" fill="#f98a00" />
-    <circle r="24" fill="#fff0bf" />
-    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-      <path
-        key={a}
-        d="M0 -4.5L5.8 -17Q5.600 -20.500 0 -21Q-5.600 -20.500 -5.800 -17Z"
-        stroke="url(#gomo)"
-        strokeWidth="1.500"
-        strokeLinejoin="round"
-        fill="url(#gomo)"
-        transform={`rotate(${a})`}
-      />
-    ))}
-    <path d="M-20 -13A24 24 0 0 1 -4 -23.500" stroke="#fff" strokeWidth="2.500" strokeLinecap="round" opacity=".8" />
-  </>
+function Slice({ size = 1 }: { size?: number }) {
+  return (
+    <g transform={`scale(${size})`}>
+      <circle r="26" fill="#ff9d0a" stroke="#141414" strokeWidth={4 / size} />
+      <circle r="20" fill="#fff4cc" />
+      {[0, 60, 120, 180, 240, 300].map((a) => (
+        <path
+          key={a}
+          d="M0 -4L6 -14Q5 -17 0 -17.500Q-5 -17 -6 -14Z"
+          fill="#ffb01f"
+          stroke="#ffb01f"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          transform={`rotate(${a})`}
+        />
+      ))}
+    </g>
+  )
+}
+const Wave = ({ fill, className }: { fill: string; className?: string }) => (
+  <path
+    className={className}
+    d="M-60 0Q-40 -9 -20 0T20 0T60 0T100 0T140 0T180 0T220 0T260 0T300 0T340 0V240H-60Z"
+    fill={fill}
+  />
 )
 
-/** O sumo cai numa jarra de vidro. O nível é o progresso verdadeiro do que está a ser baixado. */
+/** Uma laranja espreme-se para a jarra. O nível do sumo é o progresso verdadeiro do que está a ser baixado. */
 export function Jarra({ ratio, pouring }: { ratio: number; pouring: boolean }) {
   const r = Math.max(0, Math.min(1, ratio))
   const y = EMPTY - r * (EMPTY - FULL)
-  const rx = halfWidth(y)
-  const ry = 4 + rx * 0.135
-  const wet = r > 0.005
   return (
-    <svg className={css.jarra} viewBox="0 0 320 384" aria-hidden="true" fill="none">
+    <svg className={css.jarra} viewBox="0 0 300 334" aria-hidden="true" fill="none">
       <defs>
-        <linearGradient id="sumo" x1="0" y1={y} x2="0" y2="350" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffd21a" />
-          <stop offset=".55" stopColor="#ffb300" />
-          <stop offset="1" stopColor="#f58a00" />
-        </linearGradient>
-        <linearGradient id="volume">
-          <stop offset="0" stopColor="#c85f00" stopOpacity=".5" />
-          <stop offset=".2" stopColor="#ff9d00" stopOpacity="0" />
-          <stop offset=".34" stopColor="#fff3a8" stopOpacity=".5" />
-          <stop offset=".5" stopColor="#ffd84a" stopOpacity="0" />
-          <stop offset=".82" stopColor="#e07a00" stopOpacity=".1" />
-          <stop offset="1" stopColor="#c85f00" stopOpacity=".55" />
-        </linearGradient>
-        <radialGradient id="topo" cx=".42" cy=".4" r=".7">
-          <stop offset="0" stopColor="#fff6b8" />
-          <stop offset=".55" stopColor="#ffe04d" />
-          <stop offset="1" stopColor="#ffbe0a" />
-        </radialGradient>
-        <linearGradient id="fio" x1="137" x2="155" y1="0" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#f39200" />
-          <stop offset=".35" stopColor="#ffe46b" />
-          <stop offset=".6" stopColor="#ffc814" />
-          <stop offset="1" stopColor="#ee8b00" />
-        </linearGradient>
-        <linearGradient id="surgir" x1="0" x2="0" y1="0" y2="60" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#000" />
-          <stop offset="1" stopColor="#fff" />
-        </linearGradient>
-        <mask id="desvanecer" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="384">
-          <rect width="320" height="384" fill="url(#surgir)" />
-        </mask>
-        <radialGradient id="gomo" cx="0" cy="-6" r="19" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ffc93d" />
-          <stop offset="1" stopColor="#ff9a0a" />
-        </radialGradient>
-        <linearGradient id="vidro">
-          <stop offset="0" className={css.borda} stopOpacity=".34" />
-          <stop offset=".13" className={css.borda} stopOpacity=".03" />
-          <stop offset=".5" className={css.borda} stopOpacity="0" />
-          <stop offset=".87" className={css.borda} stopOpacity=".03" />
-          <stop offset="1" className={css.borda} stopOpacity=".38" />
-        </linearGradient>
-        <radialGradient id="pluma">
-          <stop offset="0" stopColor="#fffbd0" stopOpacity=".85" />
-          <stop offset="1" stopColor="#fff3a0" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="luz">
-          <stop offset="0" stopColor="#ffb700" stopOpacity=".6" />
-          <stop offset="1" stopColor="#ffb700" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="sombra">
-          <stop offset="0" stopColor="#000" stopOpacity=".26" />
-          <stop offset="1" stopColor="#000" stopOpacity="0" />
-        </radialGradient>
         <clipPath id="dentro">
-          <path d={INSIDE} />
-        </clipPath>
-        <clipPath id="mergulhado">
-          <path d={`M0 ${y}H320V384H0Z`} />
+          <path d={BODY} />
         </clipPath>
       </defs>
+      <ellipse cx="152" cy="324" rx="104" ry="7" fill="currentColor" opacity=".1" />
 
-      <ellipse cx={CX + 6} cy="357" rx="122" ry="17" fill="url(#sombra)" />
-      <ellipse cx={CX + 14} cy="361" rx="132" ry="19" fill="url(#luz)" opacity={r} />
+      <path d="M224 142C278 128 288 180 276 218C269 240 254 250 238 252" className={css.asaFora} />
+      <path d="M224 142C278 128 288 180 276 218C269 240 254 250 238 252" className={css.asa} />
 
-      {/* Asa: um tubo de vidro, com luz por dentro. */}
-      <g strokeLinecap="round">
-        <path d="M224 118C284 96 304 150 292 206C284 246 262 268 236 270" className={css.asaFora} strokeWidth="19" />
-        <path d="M224 118C284 96 304 150 292 206C284 246 262 268 236 270" className={css.asa} strokeWidth="15" />
-        <path d="M238 110C280 100 296 146 287 198" stroke="#fff" strokeWidth="4" opacity=".9" />
-      </g>
-
-      {/* Fundo do gargalo */}
-      <ellipse cx={CX} cy="88" rx="74" ry="15" className={css.boca} />
-      <path d={GLASS} className={css.corpo} />
-
-      <g className={cx(pouring && css.balanco)}>
-        <g clipPath="url(#dentro)">
-          {wet && (
-            <>
-              <rect x="30" y={y} width="232" height={384 - y} fill="url(#sumo)" />
-              <rect x="50" y={y} width="192" height={384 - y} fill="url(#volume)" />
-              <ellipse cx={CX} cy="338" rx="66" ry="12" fill="#ffd977" opacity=".45" />
-              <g clipPath="url(#mergulhado)">
-                {pouring && <ellipse cx={CX} cy={y + 14} rx="34" ry="62" fill="url(#pluma)" />}
-                {[
-                  [112, 0, 4],
-                  [132, 0.5, 3],
-                  [158, 0.9, 5],
-                  [178, 0.3, 3],
-                  [146, 1.3, 3.5],
-                  [96, 1.1, 2.5],
-                ].map(([x, delay, size]) => (
-                  <circle
-                    key={x}
-                    cx={x}
-                    cy={Math.min(332, y + 74)}
-                    r={size}
-                    fill="#fff7c9"
-                    stroke="#fff"
-                    strokeOpacity=".8"
-                    className={cx(css.bolha, !pouring && css.calma)}
-                    style={{ animationDelay: `${delay}s` }}
-                  />
-                ))}
+      <path d={BODY} className={css.vidro} />
+      <g clipPath="url(#dentro)">
+        {pouring && <path d={`M143 78H157L155 ${y + 14}H145Z`} fill="#ffc400" />}
+        <g style={{ transform: `translateY(${y}px)` }}>
+          <Wave fill="#ffe680" className={cx(css.onda, css.tras)} />
+          {r > 0.3 && (
+            <g transform="translate(103 8)">
+              <g className={css.boiar}>
+                <Slice />
               </g>
-              <ellipse cx={CX} cy={y} rx={rx} ry={ry} fill="url(#topo)" />
-              <path
-                d={`M${CX - rx} ${y}A${rx} ${ry} 0 0 0 ${CX + rx} ${y}`}
-                stroke="#fff8cf"
-                strokeWidth="2.500"
-                opacity=".9"
-              />
-              {r > 0.22 && (
-                <>
-                  <g transform={`translate(${CX - rx * 0.5} ${y + 1}) scale(1 .5)`}>
-                    <g className={css.boiar}>
-                      <Slice />
-                    </g>
-                  </g>
-                  {r > 0.5 && (
-                    <g transform={`translate(${CX + rx * 0.54} ${y + 3}) scale(.8 .4) rotate(24)`}>
-                      <g className={css.boiar} style={{ animationDelay: '-.9s' }}>
-                        <Slice />
-                      </g>
-                    </g>
-                  )}
-                </>
-              )}
-              {pouring &&
-                [0, 0.45, 0.9].map((d) => (
-                  <ellipse
-                    key={d}
-                    cx={CX}
-                    cy={y}
-                    rx={rx * 0.72}
-                    ry={ry * 0.72}
-                    stroke="#fff"
-                    strokeWidth="2"
-                    className={css.anel}
-                    style={{ animationDelay: `${d}s` }}
-                  />
-                ))}
-            </>
+            </g>
+          )}
+          {r > 0.6 && (
+            <g transform="translate(200 12)">
+              <g className={cx(css.boiar, css.depois)}>
+                <Slice size={0.8} />
+              </g>
+            </g>
+          )}
+          <g transform="translate(0 5)">
+            <Wave fill="#ffd600" className={css.onda} />
+          </g>
+          {pouring && (
+            <g fill="#ffd600">
+              <ellipse cx="150" cy="6" rx="19" ry="8" className={css.monte} />
+              {[-30, -17, 16, 31].map((x, i) => (
+                <circle
+                  key={x}
+                  cx="150"
+                  cy="0"
+                  r={i % 2 ? 4 : 3}
+                  className={css.gota}
+                  style={{ '--x': `${x}px`, '--h': `${i % 2 ? -30 : -20}px`, animationDelay: `${i * 0.18}s` } as never}
+                />
+              ))}
+            </g>
           )}
         </g>
-      </g>
-
-      {pouring && (
-        <g>
-          <g mask="url(#desvanecer)">
-            <path
-              d={`M137 0C138 60 141 110 141 ${y + 2}Q${CX} ${y + 6} 151 ${y + 2}C151 110 154 60 155 0Z`}
-              fill="url(#fio)"
-            />
-            <path
-              d={`M143 0C144 60 144.500 110 144.500 ${y}`}
-              stroke="#fffbe0"
-              strokeWidth="2.500"
-              strokeLinecap="round"
-              className={css.corrente}
-            />
-          </g>
-          <ellipse cx={CX} cy={y + 2} rx="13" ry="4.500" fill="#fffbe0" className={css.espuma} />
-          {[-26, -14, 13, 27].map((x, i) => (
+        {/* Uma só sombra lisa, do lado da asa. */}
+        <path
+          d="M196 116C200 152 214 178 212 230C210 288 196 318 172 318H250V116Z"
+          fill="#f08a00"
+          opacity=".2"
+          style={{ clipPath: `inset(${Math.max(0, y - 110)}px 0 0 0)` }}
+        />
+        {r > 0.12 &&
+          [
+            [112, 0, 5],
+            [170, 0.6, 4],
+            [138, 1.1, 3.5],
+            [188, 1.5, 5],
+          ].map(([x, d, size]) => (
             <circle
               key={x}
-              cx={CX}
-              cy={y - 2}
-              r={i % 2 ? 2.6 : 3.4}
-              fill="#ffc31a"
-              className={css.gota}
-              style={{ '--x': `${x}px`, '--h': `${i % 2 ? -26 : -17}px`, animationDelay: `${i * 0.17}s` } as never}
+              cx={x}
+              cy="300"
+              r={size}
+              fill="#fff"
+              className={css.bolha}
+              style={{ '--sobe': `${y - 278}px`, animationDelay: `${d}s` } as never}
             />
           ))}
-        </g>
-      )}
+      </g>
+      <path d="M82 196C76 210 75 224 76 246M80 262V266" stroke="#fff" strokeWidth="8" strokeLinecap="round" />
+      <path d={BODY} className={css.traco} />
+      <path d="M58 108Q72 116 82 116H222" className={css.traco} strokeWidth="9" />
 
-      {/* Frente do vidro: volume, base grossa e reflexos. */}
-      <path d={`${GLASS}A74 15 0 0 1 72 88Z`} fill="url(#vidro)" />
-      <path d="M72 336Q146 366 220 336Q214 346 210 346Q146 364 82 346Q78 345 72 336Z" fill="#fff" opacity=".5" />
-      <path d={GLASS} className={css.linha} />
-      <path d="M72 88A74 15 0 0 0 220 88" className={css.beico} strokeWidth="6" strokeLinecap="round" />
-      <path d="M78 91A70 13 0 0 0 150 101" stroke="#fff" strokeWidth="2.500" strokeLinecap="round" />
-      <path
-        d="M80 126C80 150 62 170 61 222C60 256 63 284 69 304"
-        stroke="#fff"
-        strokeWidth="7"
-        strokeLinecap="round"
-        opacity=".75"
-      />
-      <path d="M94 142C92 158 80 178 78 204" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".55" />
-      <path d="M222 184C232 208 233 262 222 304" stroke="#fff" strokeWidth="4" strokeLinecap="round" opacity=".5" />
-
-      {!pouring && (
-        <g className={css.enfeite}>
-          <g transform="translate(212 82) rotate(14)">
-            <Slice />
+      {pouring ? (
+        <g>
+          <path d="M143 78H157L156 112H144Z" fill="#ffc400" />
+          <g className={css.laranja}>
+            <path d="M96 66C96 32 120 10 150 10S204 32 204 66Z" fill="#ff9d0a" />
+            <path d="M176 18C194 28 204 46 204 66H182C186 48 184 32 176 18Z" fill="#f08a00" />
+            <path d="M112 50C115 38 123 29 134 25" stroke="#ffc766" strokeWidth="6" strokeLinecap="round" />
+            <path d="M96 66C96 32 120 10 150 10S204 32 204 66" stroke="#141414" strokeWidth="5" />
+            <rect x="92" y="64" width="116" height="15" rx="7.500" fill="#fff4cc" stroke="#141414" strokeWidth="5" />
+            <path d="M150 9C152 -6 168 -14 184 -10C182 4 168 12 150 9Z" className={css.folha} />
           </g>
-          <path d="M34 70V88M25 79H43M268 40V62M257 51H279M58 34V44M53 39H63" className={css.brilho} />
+        </g>
+      ) : (
+        <g className={css.fim}>
+          <g transform="translate(212 104)">
+            <Slice size={1.15} />
+          </g>
+          <path d="M122 214V228M168 214V228M116 246C130 272 166 270 180 240H168" className={css.sorriso} />
+          <path d="M36 66V86M26 76H46M262 36V58M251 47H273M88 40V52M82 46H94" className={css.brilho} />
         </g>
       )}
     </svg>
