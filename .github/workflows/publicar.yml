@@ -19,10 +19,6 @@ env:
 jobs:
   testes:
     runs-on: ubuntu-latest
-    env:
-      # Servidor fictício: os testes imitam as respostas e nunca tocam no verdadeiro.
-      VITE_SUPABASE_URL: https://teste.supabase.co
-      VITE_SUPABASE_ANON_KEY: teste
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
