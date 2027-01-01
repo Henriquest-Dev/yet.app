@@ -61,7 +61,8 @@ export async function listen(on: {
   let stream: MediaStream | undefined
   let ws: WebSocket | undefined
   let over = false
-  let muted = true
+  // Ouve desde o primeiro instante: o que se diz enquanto liga também conta.
+  let muted = false
   let lost = 0
   // O que se diz enquanto a ligação abre não se perde: guarda até 5 segundos e envia logo a seguir.
   let open = false

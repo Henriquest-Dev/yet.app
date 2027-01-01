@@ -14,7 +14,7 @@ import { runCalls, type Card } from './accoes'
 import { buildContext, leftUndone, openTasks, taskWhen } from './contexto'
 import { ask, AssistantError, TROUBLE } from './servidor'
 import { Texto } from './Texto'
-import { chooseVoice, chosenVoice, hush, listen, say, VOICES, wakeVoice, type Ears } from './voz'
+import { chooseVoice, chosenVoice, hush, listen, plain, say, VOICES, wakeVoice, type Ears } from './voz'
 import s from './assistente.module.css'
 
 interface Message {
@@ -392,7 +392,7 @@ function Bubble({ m, onRetry }: { m: Message; onRetry?: () => void }) {
 
 type Phase = 'ligar' | 'ouvir' | 'pensar' | 'falar' | 'parado'
 const PHASE: Record<Phase, string> = {
-  ligar: 'A ligar…',
+  ligar: 'A ligar… Podes ir falando.',
   ouvir: 'Estou a ouvir.',
   pensar: 'Deixa-me pensar…',
   falar: 'Toca no rosto para me interromper.',
@@ -433,7 +433,7 @@ function Voz({
       setPhase('pensar')
       const reply = await send(t, true, other)
       if (over) return
-      setWords(reply)
+      setWords(plain(reply))
       setPhase('falar')
       await say(reply, (n) => pulse(n, 0.09))
       if (over) return
