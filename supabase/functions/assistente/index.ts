@@ -118,15 +118,15 @@ function ler(body: unknown): { mensagens: Mensagem[]; contexto: string } | null 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers })
   if (req.method !== 'POST') return answer(405, { erro: 'metodo' })
-  const key = Deno.env.get('OPENROUTER_API_KEY')
-  if (!key) return answer(503, { erro: 'sem_chave' })
-
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
   const { data } = await admin.auth.getUser(token)
   if (!data?.user) return answer(401, { erro: 'sessao' })
+  // A chave vem dos segredos da função ou, se lá não estiver, do cofre encriptado da base de dados.
+  const key = Deno.env.get('OPENROUTER_API_KEY') ?? ((await admin.rpc('ai_key')).data as string | null)
+  if (!key) return answer(503, { erro: 'sem_chave' })
   const pedido = ler(await req.json().catch(() => null))
   if (!pedido) return answer(400, { erro: 'pedido' })
   const { data: cabe, error } = await admin.rpc('ai_take', {

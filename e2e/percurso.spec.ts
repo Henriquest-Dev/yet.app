@@ -190,6 +190,28 @@ test('sem conta não se entra, e criar conta não pede código', async ({ page }
   await expect(page.getByText('Falar inglês').first()).toBeVisible()
 })
 
+test('recuperar a palavra-passe usa a ligação do email, sem código', async ({ page }) => {
+  await cloud(page)
+  await page.goto('/recuperar')
+  await page.getByLabel('Email').fill('ana@yet.invalid')
+  await page.getByRole('button', { name: 'Enviar email' }).click()
+  await expect(page.getByRole('heading', { name: 'Vê o teu email.' })).toBeVisible()
+  await expect(page.getByText(/código/i)).toHaveCount(0)
+  const part = (x: object) => Buffer.from(JSON.stringify(x)).toString('base64url')
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const jwt = `${part({ alg: 'HS256', typ: 'JWT' })}.${part({ sub: 'x', exp })}.c2ln`
+  // A ligação pode abrir noutro navegador: aqui começa de novo.
+  await page.evaluate(() => localStorage.clear())
+  await page.goto('about:blank')
+  await page.goto(
+    `/recuperar?passo=nova#access_token=${jwt}&refresh_token=r&expires_in=3600&expires_at=${exp}&token_type=bearer&type=recovery`,
+  )
+  await page.getByLabel('Nova palavra-passe').fill('outra-palavra-longa')
+  await page.getByLabel('Confirmar').fill('outra-palavra-longa')
+  await page.getByRole('button', { name: 'Guardar e entrar' }).click()
+  await expect(page).not.toHaveURL(/recuperar/)
+})
+
 test('o rosto passa por estados intermédios ao mudar de emoção e segue o dedo', async ({ page }) => {
   await demo(page, '/estado')
   const mouth = () => page.locator('[data-r=mouth]').getAttribute('d')

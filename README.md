@@ -69,7 +69,7 @@ Sem configuração, tudo fica no dispositivo. As páginas de conta mostram os ca
 1. Cria um projecto no [Supabase](https://supabase.com).
 2. Aplica as migrações: `npx supabase link --project-ref <ref>` e `npx supabase db push`.
 3. Publica a função que cria contas (`npx supabase functions deploy criar-conta --no-verify-jwt`) e a que as elimina (`npx supabase functions deploy delete-account`). Define `YET_ORIGIN` com o teu endereço: `npx supabase secrets set YET_ORIGIN=https://o-teu-dominio`.
-4. Em *Authentication → Email Templates*, usa `{{ .Token }}` em «Reset password». A aplicação aceita o código e a ligação.
+4. Deixa o modelo «Reset password» como vem: a aplicação usa a ligação do email.
 5. Em *Authentication → URL Configuration*, põe o teu endereço em *Site URL* e nas *Redirect URLs*. Sem isso, a ligação para recuperar a palavra-passe não abre a aplicação.
 6. Muda o endereço e a chave **pública** em `.env.production` e volta a compilar.
 7. Google: activa o fornecedor no painel e só depois põe `VITE_SUPABASE_GOOGLE=1`.

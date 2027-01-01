@@ -1,5 +1,6 @@
 import { cloudConfig } from './config'
 import { supabase } from './client'
+import { NATIVE } from '@/platform/native'
 import { requestSync } from './state'
 import { currentAccount, db, LOCAL, SYNCED, switchAccount, YetDb } from '@/data/db'
 import { blankProfile, PROFILE_ID } from '@/data/repo'
@@ -9,6 +10,8 @@ import type { Table } from 'dexie'
 interface Result {
   error?: string
 }
+// Dentro do APK o endereço é interno e não abre a partir de um email: aí a ligação vai para o site.
+const SITE = NATIVE ? 'https://yet-app.netlify.app/' : `${location.origin}${import.meta.env.BASE_URL}`
 const NO_CLOUD = 'As contas não estão ligadas nesta instalação.'
 
 function say(e: { message?: string; code?: string; status?: number } | null | undefined): string | undefined {
@@ -21,8 +24,8 @@ function say(e: { message?: string; code?: string; status?: number } | null | un
     return 'Já existe uma conta com este email. Experimenta entrar.'
   if (m.includes('not authorized') || m.includes('not_authorized') || m.includes('sending confirmation'))
     return 'Ainda não conseguimos enviar emails para este endereço. Tenta outra vez mais tarde.'
-  if (m.includes('expired') || m.includes('otp') || m.includes('token'))
-    return 'Este código não está certo ou já expirou. Pede um novo.'
+  if (m.includes('expired') || m.includes('session') || m.includes('token'))
+    return 'Esta ligação já não serve. Volta atrás e pede outro email.'
   if (m.includes('weak') || m.includes('password')) return 'Escolhe uma palavra-passe diferente e mais forte.'
   if (m.includes('rate') || e.status === 429)
     return 'Foram muitos pedidos seguidos. Espera um minuto e tenta outra vez.'
@@ -68,15 +71,13 @@ export async function signUp(name: string, email: string, password: string): Pro
   return signIn(email, password)
 }
 /** A resposta é igual exista ou não a conta, para não revelar quem está registado. */
-export const requestCode = (email: string) =>
+export const requestReset = (email: string) =>
   call(() =>
     supabase().auth.resetPasswordForEmail(email, {
       // A ligação do email abre logo a página da nova palavra-passe.
-      redirectTo: `${location.origin}${import.meta.env.BASE_URL}recuperar?passo=nova`,
+      redirectTo: `${SITE}recuperar?passo=nova`,
     }),
   )
-export const verifyCode = (email: string, token: string) =>
-  call(() => supabase().auth.verifyOtp({ email, token, type: 'recovery' }))
 export const setPassword = (password: string) => call(() => supabase().auth.updateUser({ password }))
 
 const IMPORTED = 'conta:importado'

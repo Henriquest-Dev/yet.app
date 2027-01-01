@@ -98,4 +98,4 @@ As secções são as do documento principal.
 | Conta obrigatória depois das primeiras perguntas | Percurso no navegador passa |
 | Criar conta sem código nem email | Validado no servidor real: criada, confirmada e com o plano sincronizado |
 | Rosto que se transforma entre emoções e segue o dedo | Percurso no navegador passa; respeita «movimento reduzido» |
-| Recuperar a palavra-passe | Precisa de *Site URL* e de um serviço de email no Supabase |
+| Recuperar a palavra-passe | Passou a usar só a ligação do email, sem código; percurso simulado passa. Falta *Site URL* e um serviço de email no Supabase |

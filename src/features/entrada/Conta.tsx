@@ -204,8 +204,8 @@ export function Recuperar() {
   const [params] = useSearchParams()
   if (!ready) return <NoAccounts title="Recuperar o acesso." />
   const step = params.get('passo')
-  return step === 'codigo' ? (
-    <CodeStep email={params.get('email') ?? ''} />
+  return step === 'enviado' ? (
+    <SentStep email={params.get('email') ?? ''} />
   ) : step === 'nova' ? (
     <NewPassword />
   ) : (
@@ -221,9 +221,9 @@ function EmailStep() {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(z.object({ email })), defaultValues: { email: '' } })
   const submit = handleSubmit(async (v) => {
-    const r = await (await auth()).requestCode(v.email)
+    const r = await (await auth()).requestReset(v.email)
     if (r.error) return setError('email', { message: r.error })
-    navigate(`/recuperar?${new URLSearchParams({ passo: 'codigo', email: v.email })}`)
+    navigate(`/recuperar?${new URLSearchParams({ passo: 'enviado', email: v.email })}`)
   })
   return (
     <Screen
@@ -232,7 +232,7 @@ function EmailStep() {
       footer={
         <>
           <Button look="sun" type="submit" form="pedir" disabled={isSubmitting}>
-            {isSubmitting ? 'A enviar…' : 'Enviar código'}
+            {isSubmitting ? 'A enviar…' : 'Enviar email'}
           </Button>
           <LinkButton to="/">Voltar ao início</LinkButton>
         </>
@@ -244,7 +244,7 @@ function EmailStep() {
         </div>
         <Title>Esqueceste-te da palavra-passe?</Title>
         <p className={css.text} style={{ margin: '14px 0 20px' }}>
-          Enviamos um código para confirmares que a conta é tua.
+          Enviamos-te um email com uma ligação para escolheres outra.
         </p>
         <Field label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
       </form>
@@ -253,86 +253,42 @@ function EmailStep() {
 }
 
 const WAIT = 60
-function CodeStep({ email: to }: { email: string }) {
-  const navigate = useNavigate()
+/** O email traz uma ligação, e é ela que abre a página da nova palavra-passe. Não há códigos para copiar. */
+function SentStep({ email: to }: { email: string }) {
   const { show } = useToast()
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
   const [wait, setWait] = useState(WAIT)
-  const [tries, setTries] = useState(0)
-  const [busy, setBusy] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!wait) return
     const t = setTimeout(() => setWait(wait - 1), 1000)
     return () => clearTimeout(t)
   }, [wait])
-  const confirm = async () => {
-    if (code.length !== 6) return setError('O código tem seis dígitos.')
-    if (tries >= 5) return setError('Já tentaste cinco vezes. Pede um código novo.')
-    setBusy(true)
-    const r = await (await auth()).verifyCode(to, code)
-    setBusy(false)
-    if (r.error) {
-      setTries(tries + 1)
-      setCode('')
-      input.current?.focus()
-      return setError(r.error)
-    }
-    navigate('/recuperar?passo=nova', { replace: true })
-  }
   const resend = async () => {
-    const r = await (await auth()).requestCode(to)
+    const r = await (await auth()).requestReset(to)
     if (r.error) return show(r.error)
     setWait(WAIT)
-    setTries(0)
-    setError('')
-    show('Enviámos um código novo.')
+    show('Enviámos outro email.')
   }
   return (
-    <Screen top="Acesso" back="/recuperar">
-      <Title>
-        Confirma o<br />
-        teu email.
-      </Title>
-      <p className={css.text} style={{ margin: '14px 0 40px' }}>
-        Enviámos um email para {to}. Abre a ligação que lá vem ou escreve aqui o código.
+    <Screen
+      top="Acesso"
+      back="/recuperar"
+      footer={
+        <>
+          <Button look="sun" to="/entrar">
+            Voltar a entrar
+          </Button>
+          <LinkButton onClick={() => void resend()} disabled={wait > 0}>
+            {wait ? `Enviar outra vez em ${wait} s` : 'Enviar outra vez'}
+          </LinkButton>
+          <LinkButton to="/recuperar">Usar outro email</LinkButton>
+        </>
+      }
+    >
+      <Title>Vê o teu email.</Title>
+      <p className={css.text} style={{ margin: '14px 0 20px' }}>
+        Se existir uma conta com {to}, chega já uma mensagem. Toca na ligação que lá vem e escolhe a nova palavra-passe.
       </p>
-      <div className={css.box} style={{ width: 243, maxWidth: '100%', marginBottom: 12 }}>
-        <input
-          ref={input}
-          aria-label="Código de seis dígitos"
-          aria-invalid={!!error}
-          aria-describedby="codigo-erro"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          value={code}
-          placeholder="••••••"
-          onChange={(e) => {
-            setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-            setError('')
-          }}
-          onKeyDown={(e) => e.key === 'Enter' && void confirm()}
-          style={{
-            font: '700 23px/30px Poppins',
-            letterSpacing: '1.08em',
-            paddingRight: 0,
-            fontVariantNumeric: 'tabular-nums',
-          }}
-        />
-      </div>
-      <p id="codigo-erro" role="alert" className={css.error} style={{ marginBottom: error ? 12 : 0 }}>
-        {error}
-      </p>
-      <div style={{ display: 'grid' }}>
-        <Button onClick={() => void confirm()} disabled={busy}>
-          {busy ? 'A confirmar…' : 'Confirmar'}
-        </Button>
-        <LinkButton onClick={() => void resend()} disabled={wait > 0}>
-          {wait ? `Reenviar código em ${wait} s` : 'Reenviar código'}
-        </LinkButton>
-        <LinkButton onClick={() => navigate('/recuperar')}>Usar outro email</LinkButton>
-      </div>
+      <p className={css.note}>Não chegou? Procura também na pasta de spam.</p>
     </Screen>
   )
 }

@@ -7,7 +7,6 @@ const POR_DIA = 60
 
 Deno.serve(async (req) => {
   if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('ws', { status: 426 })
-  const key = Deno.env.get('OPENROUTER_API_KEY')
   // O navegador não deixa juntar cabeçalhos a um WebSocket; a sessão vem no protocolo, que não fica nos registos.
   const token = (req.headers.get('sec-websocket-protocol') ?? '')
     .split(',')
@@ -20,6 +19,7 @@ Deno.serve(async (req) => {
   })
   const { data } = await admin.auth.getUser(token)
   if (!data?.user) return new Response('sessao', { status: 401 })
+  const key = Deno.env.get('OPENROUTER_API_KEY') ?? ((await admin.rpc('ai_key')).data as string | null)
   const { data: cabe } = await admin.rpc('ai_take', { p_owner: data.user.id, p_kind: 'voz', p_max: POR_DIA })
 
   const { socket, response } = Deno.upgradeWebSocket(req, { protocol: 'yet' })
