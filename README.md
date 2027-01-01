@@ -83,7 +83,7 @@ Com conta, cada anexo pode ter até 50 MB.
 O separador «Falar» só envia mensagens com conta e depois de a pessoa o ligar. A chave da OpenRouter existe apenas no servidor.
 
 1. Publica as funções: `npx supabase functions deploy assistente` e `npx supabase functions deploy voz --no-verify-jwt` (a de voz confirma a sessão por si).
-2. No painel do Supabase, em *Edge Functions → Secrets*, cria `OPENROUTER_API_KEY`. Nunca a ponhas em `.env` nem no repositório.
+2. No painel do Supabase, em *Edge Functions → Secrets*, cria `OPENROUTER_API_KEY`. Em alternativa, guarda-a no cofre (*Integrations → Vault*) com o mesmo nome. Nunca a ponhas em `.env` nem no repositório.
 
 - **Conversa:** `nemotron-3-ultra-550b-a55b`; se estiver em baixo, passa a `nemotron-3.5-super-vl` e depois a `nemotron-3.5-lightning`.
 - **Decisão:** `nemotron-3.5-decision-8b`. Se falhar, o assistente segue com todas as ferramentas ligadas.

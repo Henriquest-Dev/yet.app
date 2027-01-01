@@ -87,7 +87,7 @@ As secções são as do documento principal.
 | Percursos no navegador | 51 passam, com a conta e o servidor imitados no assistente |
 | Conversa e acções com os modelos verdadeiros | Validado com o código das funções a correr localmente |
 | Voz: microfone, transcrição, resposta e nova escuta | Validado com fala sintética; a qualidade com voz humana está por experimentar |
-| Funções no Supabase | Publicadas; à espera do segredo `OPENROUTER_API_KEY` |
+| Funções no Supabase | Publicadas; a chave está no cofre e o chat e a voz responderam no servidor real |
 | `nemotron-3-ultra` e `nemotron-3.5-decision` | Em baixo na NVIDIA a 26/12/2026; a reserva automática assume |
 | Voz em Android e iPhone reais | Por experimentar |
 
