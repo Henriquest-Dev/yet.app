@@ -26,7 +26,7 @@ const TERMS: [string, string][] = [
   ],
   [
     'O assistente',
-    'Só funciona se o ligares. O que lhe escreves ou dizes, e um resumo das tuas metas, tarefas e memórias, passa pelo nosso servidor e segue para a OpenRouter, a NVIDIA e a Inworld, que podem guardar as conversas e usá-las para melhorar os serviços delas. O estado emocional só entra no resumo se tiveres ligado o histórico. A conversa fica guardada neste dispositivo e podes apagá-la.',
+    'Só funciona se o ligares. O que lhe escreves ou dizes, e um resumo das tuas metas, tarefas e memórias, passa pelo nosso servidor e segue para a OpenRouter, a NVIDIA, a Inworld e a HeyGen, que podem guardar as conversas e usá-las para melhorar os serviços delas. O estado emocional só entra no resumo se tiveres ligado o histórico. A conversa fica guardada neste dispositivo e podes apagá-la.',
   ],
   [
     'Com conta',

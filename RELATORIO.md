@@ -99,3 +99,14 @@ As secções são as do documento principal.
 | Criar conta sem código nem email | Validado no servidor real: criada, confirmada e com o plano sincronizado |
 | Rosto que se transforma entre emoções e segue o dedo | Percurso no navegador passa; respeita «movimento reduzido» |
 | Recuperar a palavra-passe | Passou a usar só a ligação do email, sem código; percurso simulado passa. Falta *Site URL* e um serviço de email no Supabase |
+
+## Conversa, voz, login e segurança (1 de Janeiro de 2027)
+
+| O quê | Estado |
+|---|---|
+| Respostas com título, negrito, listas e números | Testes e percurso no navegador passam, em claro e escuro |
+| Voz natural (HeyGen), com a do telemóvel como reserva | Função publicada; falta ouvir em telemóveis reais |
+| Transcrição: filtro de ruído, primeiras palavras guardadas, duas leituras da frase | Com voz natural sintética a transcrição saiu quase perfeita; falta voz humana |
+| Login com rosto que reage, força da palavra-passe e botão que confirma | Percurso no navegador e axe passam |
+| Palavras-passe já divulgadas recusadas ao criar conta | No servidor; só sai um pedaço da impressão SHA-1 |
+| Regras contra código injectado e páginas sobrepostas (CSP) | Os percursos correm com as mesmas regras do site |

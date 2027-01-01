@@ -1,5 +1,6 @@
 // Cria uma conta já pronta a usar, sem código nem ligação por email. A chave de serviço existe só aqui, no servidor.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { divulgada } from './fugas.ts'
 
 const headers = {
   'Access-Control-Allow-Origin': '*',
@@ -45,6 +46,8 @@ Deno.serve(async (req) => {
     if (error) return answer(500, { erro: 'limite' })
     if (!data) return answer(429, { erro: 'muitos' })
   }
+
+  if (await divulgada(password)) return answer(400, { erro: 'divulgada' })
 
   const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } })
   if (!error) return answer(200, { ok: true })

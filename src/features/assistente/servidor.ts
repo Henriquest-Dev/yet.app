@@ -36,7 +36,7 @@ export async function ask(
   const r = await fetch(`${cloudConfig.url}/functions/v1/assistente`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${jwt}`, apikey: cloudConfig.key, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mensagens, contexto }),
+    body: JSON.stringify({ mensagens, contexto, formato: 1 }),
   }).catch(() => {
     throw new AssistantError('rede')
   })
@@ -49,4 +49,16 @@ export async function ask(
 export async function openVoice() {
   const jwt = await token()
   return new WebSocket(`${cloudConfig.url.replace(/^http/, 'ws')}/functions/v1/voz`, ['yet', `jwt-${jwt}`])
+}
+
+/** O som da resposta. `null` quando a voz natural não está disponível ou o limite do dia acabou. */
+export async function openSpeech(texto: string, voz: string, signal: AbortSignal) {
+  const jwt = await token()
+  const r = await fetch(`${cloudConfig.url}/functions/v1/falar`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${jwt}`, apikey: cloudConfig.key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ texto: texto.slice(0, 600), voz }),
+    signal,
+  })
+  return r.ok && r.body ? r : null
 }

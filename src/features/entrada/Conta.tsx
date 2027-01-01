@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { z } from 'zod'
 import { cloudConfig } from '@/cloud/config'
 import { NATIVE } from '@/platform/native'
 import { BrandLogo } from '@/ui/brand'
-import { Button, ConfirmDialog, css, Field, LinkButton, Password, Row, Screen, Title } from '@/ui/kit'
+import { Button, ConfirmDialog, css, cx, Field, LinkButton, Password, Row, Screen, Title } from '@/ui/kit'
 import { useData } from '@/app/data'
 import { useToast } from '@/ui/toast'
 import type { Opened } from '@/cloud/auth'
+import { AAbrir, Acesso, Bem, Enviar, Forca, type Phase } from './Acesso'
 
 const email = z.string().trim().min(1, 'Escreve o teu email.').pipe(z.email('Este email não parece completo.'))
 const password = z.string().min(8, 'Usa pelo menos 8 caracteres.')
@@ -56,7 +57,7 @@ function Soon() {
   const { profile } = useData()
   if (ready) return null
   return (
-    <div className={css.stackS} style={{ margin: '16px 0 2px' }}>
+    <div className={css.stackS}>
       <Row
         icon="relogio"
         title="As contas abrem em breve"
@@ -67,136 +68,186 @@ function Soon() {
   )
 }
 
-export function Entrar() {
-  return <LoginForm />
+const isEmail = (v: string) => email.safeParse(v).success
+const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
+/** Guarda a fase do pedido e conta os erros. No fim, deixa ver o «certo» antes de sair do ecrã. */
+function usePhase() {
+  const [phase, setPhase] = useState<Phase>('pronto')
+  const [failures, setFailures] = useState(0)
+  // O código das contas e a ligação ao servidor ficam prontos enquanto a pessoa escreve.
+  useEffect(() => {
+    if (!cloudConfig.ready) return
+    void auth()
+    const l = Object.assign(document.createElement('link'), {
+      rel: 'preconnect',
+      href: cloudConfig.url,
+      crossOrigin: 'anonymous',
+    })
+    document.head.append(l)
+    return () => l.remove()
+  }, [])
+  const fail = () => {
+    setPhase('erro')
+    setFailures((n) => n + 1)
+  }
+  const run = async (work: () => Promise<{ error?: string }>, done: () => void, refused: (e: string) => void) => {
+    setPhase('espera')
+    const r = await work().catch(() => ({ error: 'Não conseguimos completar o pedido. Tenta outra vez.' }))
+    if (r.error) {
+      fail()
+      return refused(r.error)
+    }
+    setPhase('certo')
+    await pause(520)
+    done()
+  }
+  return { phase, failures, fail, run, calm: () => setPhase((p) => (p === 'erro' ? 'pronto' : p)) }
 }
-function LoginForm() {
+
+export function Entrar() {
   const navigate = useNavigate()
   const { show } = useToast()
+  const { phase, failures, fail, run, calm } = usePhase()
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    control,
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(z.object({ email, password: z.string().min(1, 'Escreve a tua palavra-passe.') })),
     defaultValues: { email: '', password: '' },
   })
-  const submit = handleSubmit(async (v) => {
-    const r = await (await auth()).signIn(v.email, v.password)
-    if (r.error) return setError('password', { message: r.error })
-    navigate('/conta/importar', { replace: true })
-  })
+  const typed = useWatch({ control, name: 'email' })
+  const submit = handleSubmit(
+    (v) =>
+      run(
+        async () => (await auth()).signIn(v.email, v.password),
+        () => navigate('/conta/importar', { replace: true }),
+        (e) => setError('password', { message: e }, { shouldFocus: true }),
+      ),
+    fail,
+  )
   return (
-    <Screen top="" back="/">
-      <form onSubmit={submit} noValidate>
-        <div style={{ margin: '-4px 0 20px' }}>
-          <BrandLogo width={76} />
-        </div>
-        <Title>Olá de novo!</Title>
-        <Soon />
-        <div className={css.stack} style={{ margin: '16px 0 8px' }}>
-          <Field
-            label="Email"
-            type="email"
-            autoComplete="email"
-            placeholder="O teu email"
-            error={errors.email?.message}
-            {...register('email')}
-          />
-          <Password
-            label="Palavra-passe"
-            autoComplete="current-password"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-        </div>
-        <div style={{ display: 'grid', gap: 12, justifyItems: 'stretch' }}>
-          <LinkButton to="/recuperar">Esqueci-me da palavra-passe</LinkButton>
-          <Button look="sun" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'A entrar…' : 'Entrar'}
-          </Button>
-          {(cloudConfig.google || demo) && !NATIVE && (
-            <Button
-              look="black"
-              icon={null}
-              onClick={() =>
-                void auth()
-                  .then((a) => a.signInGoogle())
-                  .then((r) => r.error && show(r.error))
-              }
-            >
-              Continuar com Google
-            </Button>
-          )}
-          <LinkButton to="/conta/nova">Criar conta</LinkButton>
-        </div>
-      </form>
-    </Screen>
+    <Acesso title="Olá de novo!" phase={phase} failures={failures} onSubmit={submit}>
+      <Soon />
+      <div className={css.stack} onInput={calm}>
+        <Field
+          label="Email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          placeholder="O teu email"
+          error={errors.email?.message}
+          end={<Bem on={isEmail(typed)} />}
+          {...register('email')}
+        />
+        <Password
+          label="Palavra-passe"
+          autoComplete="current-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+      </div>
+      <Enviar phase={phase} waiting={phase === 'certo' ? 'Que bom ver-te' : 'A entrar…'}>
+        Entrar
+      </Enviar>
+      {(cloudConfig.google || demo) && !NATIVE && (
+        <Button
+          look="black"
+          icon={null}
+          onClick={() =>
+            void auth()
+              .then((a) => a.signInGoogle())
+              .then((r) => r.error && show(r.error))
+          }
+        >
+          Continuar com Google
+        </Button>
+      )}
+      <div style={{ display: 'grid', gap: 2 }}>
+        <LinkButton to="/recuperar">Esqueci-me da palavra-passe</LinkButton>
+        <LinkButton to="/conta/nova">Criar conta</LinkButton>
+      </div>
+    </Acesso>
   )
 }
 
 export function NovaConta() {
-  return <SignupForm />
-}
-function SignupForm() {
   const navigate = useNavigate()
   const { profile } = useData()
   // Quem acabou de criar o plano ainda não tem conta: aqui fecha-se o começo.
   const plan = profile.onboarded
+  const { phase, failures, fail, run, calm } = usePhase()
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    control,
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(z.object({ name: z.string().trim().min(1, 'Como te chamamos?').max(60), email, password })),
     defaultValues: { name: profile.name, email: '', password: '' },
   })
-  const submit = handleSubmit(async (v) => {
-    const r = await (await auth()).signUp(v.name, v.email, v.password)
-    if (r.error) return setError('email', { message: r.error })
-    navigate('/conta/importar', { replace: true })
-  })
+  const [name, typed, secret] = useWatch({ control, name: ['name', 'email', 'password'] })
+  const submit = handleSubmit(
+    (v) =>
+      run(
+        async () => (await auth()).signUp(v.name, v.email, v.password),
+        () => navigate('/conta/importar', { replace: true }),
+        (e) => setError(/palavra-passe/.test(e) ? 'password' : 'email', { message: e }, { shouldFocus: true }),
+      ),
+    fail,
+  )
   return (
-    <Screen
-      top=""
+    <Acesso
+      title="Cria a tua conta."
+      text={plan && ready ? 'O teu plano está pronto. Com a conta, segue contigo para qualquer telemóvel.' : undefined}
       back={plan ? false : '/entrar'}
-      footer={
-        <>
-          <Button look="sun" type="submit" form="registo" disabled={isSubmitting}>
-            {isSubmitting ? 'A criar…' : 'Criar conta'}
-          </Button>
-          <LinkButton to="/entrar">Já tenho conta</LinkButton>
-        </>
-      }
+      phase={phase}
+      failures={failures}
+      onSubmit={submit}
     >
-      <form id="registo" onSubmit={submit} noValidate>
-        <div style={{ margin: '-4px 0 20px' }}>
-          <BrandLogo width={73} />
-        </div>
-        <Title>Cria a tua conta.</Title>
-        {plan && ready && (
-          <p className={css.text} style={{ marginTop: 14 }}>
-            O teu plano está pronto. Com a conta, fica guardado e segue contigo para qualquer telemóvel.
-          </p>
-        )}
-        <Soon />
-        <div className={css.stack} style={{ marginTop: 18 }}>
-          <Field label="Nome" autoComplete="given-name" error={errors.name?.message} {...register('name')} />
-          <Field label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
-          <Password
-            label="Palavra-passe"
-            autoComplete="new-password"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-        </div>
-        <p className={css.note} style={{ marginTop: 10 }}>
+      <Soon />
+      <div className={css.stack} onInput={calm}>
+        <Field
+          label="Nome"
+          autoComplete="given-name"
+          error={errors.name?.message}
+          end={<Bem on={!!name.trim()} />}
+          {...register('name')}
+        />
+        <Field
+          label="Email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          error={errors.email?.message}
+          end={<Bem on={isEmail(typed)} />}
+          {...register('email')}
+        />
+        <Password
+          label="Palavra-passe"
+          autoComplete="new-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <Forca value={secret} />
+      </div>
+      <Enviar phase={phase} waiting={phase === 'certo' ? 'Conta criada' : 'A criar…'}>
+        Criar conta
+      </Enviar>
+      <div style={{ display: 'grid', gap: 2 }}>
+        <p className={cx(css.note, css.center)}>
           Ao continuar, aceitas os <Link to="/perfil/termos">termos e a política de privacidade</Link>.
         </p>
-      </form>
-    </Screen>
+        <LinkButton to="/entrar">Já tenho conta</LinkButton>
+      </div>
+    </Acesso>
   )
 }
 
@@ -214,41 +265,51 @@ export function Recuperar() {
 }
 function EmailStep() {
   const navigate = useNavigate()
+  const { phase, failures, fail, run, calm } = usePhase()
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    control,
+    formState: { errors },
   } = useForm({ resolver: zodResolver(z.object({ email })), defaultValues: { email: '' } })
-  const submit = handleSubmit(async (v) => {
-    const r = await (await auth()).requestReset(v.email)
-    if (r.error) return setError('email', { message: r.error })
-    navigate(`/recuperar?${new URLSearchParams({ passo: 'enviado', email: v.email })}`)
-  })
+  const typed = useWatch({ control, name: 'email' })
+  const submit = handleSubmit(
+    (v) =>
+      run(
+        async () => (await auth()).requestReset(v.email),
+        () => navigate(`/recuperar?${new URLSearchParams({ passo: 'enviado', email: v.email })}`),
+        (e) => setError('email', { message: e }, { shouldFocus: true }),
+      ),
+    fail,
+  )
   return (
-    <Screen
-      top=""
+    <Acesso
+      title="Esqueceste-te da palavra-passe?"
+      text="Acontece. Enviamos-te um email com uma ligação para escolheres outra."
       back="/entrar"
-      footer={
-        <>
-          <Button look="sun" type="submit" form="pedir" disabled={isSubmitting}>
-            {isSubmitting ? 'A enviar…' : 'Enviar email'}
-          </Button>
-          <LinkButton to="/">Voltar ao início</LinkButton>
-        </>
-      }
+      phase={phase}
+      failures={failures}
+      onSubmit={submit}
     >
-      <form id="pedir" onSubmit={submit} noValidate>
-        <div style={{ margin: '-4px 0 20px' }}>
-          <BrandLogo width={89} />
-        </div>
-        <Title>Esqueceste-te da palavra-passe?</Title>
-        <p className={css.text} style={{ margin: '14px 0 20px' }}>
-          Enviamos-te um email com uma ligação para escolheres outra.
-        </p>
-        <Field label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
-      </form>
-    </Screen>
+      <div onInput={calm}>
+        <Field
+          label="Email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          autoCapitalize="none"
+          spellCheck={false}
+          error={errors.email?.message}
+          end={<Bem on={isEmail(typed)} />}
+          {...register('email')}
+        />
+      </div>
+      <Enviar phase={phase} waiting={phase === 'certo' ? 'Enviado' : 'A enviar…'}>
+        Enviar email
+      </Enviar>
+      <LinkButton to="/entrar">Voltar a entrar</LinkButton>
+    </Acesso>
   )
 }
 
@@ -269,14 +330,14 @@ function SentStep({ email: to }: { email: string }) {
     show('Enviámos outro email.')
   }
   return (
-    <Screen
-      top="Acesso"
+    <Acesso
+      title="Vê o teu email."
+      text={`Se existir uma conta com ${to}, chega já uma mensagem. Toca na ligação que lá vem e escolhe a nova palavra-passe.`}
       back="/recuperar"
+      steady
       footer={
         <>
-          <Button look="sun" to="/entrar">
-            Voltar a entrar
-          </Button>
+          <Button to="/entrar">Voltar a entrar</Button>
           <LinkButton onClick={() => void resend()} disabled={wait > 0}>
             {wait ? `Enviar outra vez em ${wait} s` : 'Enviar outra vez'}
           </LinkButton>
@@ -284,21 +345,19 @@ function SentStep({ email: to }: { email: string }) {
         </>
       }
     >
-      <Title>Vê o teu email.</Title>
-      <p className={css.text} style={{ margin: '14px 0 20px' }}>
-        Se existir uma conta com {to}, chega já uma mensagem. Toca na ligação que lá vem e escolhe a nova palavra-passe.
-      </p>
       <p className={css.note}>Não chegou? Procura também na pasta de spam.</p>
-    </Screen>
+    </Acesso>
   )
 }
 function NewPassword() {
   const navigate = useNavigate()
+  const { phase, failures, fail, run, calm } = usePhase()
   const {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isSubmitting },
+    control,
+    formState: { errors },
   } = useForm({
     resolver: zodResolver(
       z
@@ -307,39 +366,32 @@ function NewPassword() {
     ),
     defaultValues: { password: '', again: '' },
   })
-  const submit = handleSubmit(async (v) => {
-    const r = await (await auth()).setPassword(v.password)
-    if (r.error) return setError('password', { message: r.error })
-    navigate('/conta/importar', { replace: true })
-  })
+  const secret = useWatch({ control, name: 'password' })
+  const submit = handleSubmit(
+    (v) =>
+      run(
+        async () => (await auth()).setPassword(v.password),
+        () => navigate('/conta/importar', { replace: true }),
+        (e) => setError('password', { message: e }, { shouldFocus: true }),
+      ),
+    fail,
+  )
   return (
-    <Screen
-      top=""
-      back="/entrar"
-      footer={
-        <Button look="sun" type="submit" form="nova" disabled={isSubmitting}>
-          Guardar e entrar
-        </Button>
-      }
-    >
-      <form id="nova" onSubmit={submit} noValidate>
-        <Title>Escolhe uma nova palavra-passe.</Title>
-        <div className={css.stack} style={{ marginTop: 16 }}>
-          <Password
-            label="Nova palavra-passe"
-            autoComplete="new-password"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-          <Password
-            label="Confirmar"
-            autoComplete="new-password"
-            error={errors.again?.message}
-            {...register('again')}
-          />
-        </div>
-      </form>
-    </Screen>
+    <Acesso title="Escolhe uma nova palavra-passe." back="/entrar" phase={phase} failures={failures} onSubmit={submit}>
+      <div className={css.stack} onInput={calm}>
+        <Password
+          label="Nova palavra-passe"
+          autoComplete="new-password"
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <Forca value={secret} />
+        <Password label="Confirmar" autoComplete="new-password" error={errors.again?.message} {...register('again')} />
+      </div>
+      <Enviar phase={phase} waiting={phase === 'certo' ? 'Guardada' : 'A guardar…'}>
+        Guardar e entrar
+      </Enviar>
+    </Acesso>
   )
 }
 
@@ -376,11 +428,12 @@ export function ImportarLocal() {
     )
   if (!state)
     return (
-      <Screen top="Conta" back={false}>
-        <p role="status" className={css.text}>
+      <Acesso title="A abrir a tua conta…" text="É só um instante." back={false} phase="certo" steady>
+        <AAbrir />
+        <span className="so-leitor" role="status">
           A abrir a tua conta…
-        </p>
-      </Screen>
+        </span>
+      </Acesso>
     )
   return (
     <ConfirmDialog

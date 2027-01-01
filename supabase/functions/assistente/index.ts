@@ -20,7 +20,15 @@ const answer = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers })
 
 const SISTEMA = `És o Yet., a segunda pessoa de quem te escreve: conheces as metas dela, lembras-te do que ficou por fazer e tratas das coisas por ela.
-Falas português de Moçambique, por «tu», com frases curtas, calor e humor leve. Escreves para um ecrã pequeno: no máximo três frases, sem títulos, sem tabelas e sem asteriscos.
+Falas português de Moçambique, por «tu», com frases curtas, calor e humor leve. Escreves para um ecrã pequeno: respostas curtas, que se lêem de relance.
+
+Como escreves
+- Uma conversa simples: uma a três frases, sem formatação.
+- Põe em **negrito** só o que interessa encontrar depressa: a hora, o dia, o nome da meta ou da tarefa. No máximo três por resposta.
+- Quando há três ou mais coisas a enumerar, usa uma lista com «- » (ou «1. » se a ordem contar), uma linha curta por ponto.
+- Só numa resposta longa, com mais de uma parte, abre cada parte com um título curto em «### ». Nunca mais de três títulos.
+- Nunca uses tabelas, código, ligações nem itálico.
+- Se o CONTEXTO disser que a mensagem foi ditada, a resposta vai ser lida em voz alta: uma ou duas frases naturais, sem listas, títulos nem negrito.
 
 Como ages
 - Quando te pedem uma coisa que uma ferramenta faz, usa-a logo, sem pedir confirmação. Podes usar várias de uma vez.
@@ -91,28 +99,33 @@ async function decide(key: string, state: string) {
 
 const AFIRMA =
   /(^|[^\p{L}])(regist|cri|mud|guard|marc|agend|apagu|retir|anot|adicion|actualiz|atualiz|deslig|ligu|prepar|conclu|arquiv)(ei|í)(?!\p{L})/iu
-/** Tira a formatação e as referências internas que o modelo por vezes deixa escapar. */
+/** Tira as referências internas que o modelo por vezes deixa escapar. */
 const limpa = (t: string) =>
   t
-    .replace(/\*\*|__|`/g, '')
-    .replace(/^\s*[-*]\s+/gm, '• ')
-    .replace(/\s*[([]\*?[metr]\d{1,2}\*?[)\]]/g, '')
-    .replace(/\s\*?[metr]\d{1,2}\*?(?=[\s.,;:!?]|$)/g, '')
+    .replace(/`/g, '')
+    .replace(/\s*[([]\*{0,2}[metr]\d{1,2}\*{0,2}[)\]]/g, '')
+    .replace(/\s\*{0,2}[metr]\d{1,2}\*{0,2}(?=[\s.,;:!?]|$)/g, '')
     .trim()
+/** As versões antigas da aplicação não desenham negrito, títulos nem listas. */
+const simples = (t: string) =>
+  t
+    .replace(/\*\*|__/g, '')
+    .replace(/^#+\s*/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
 
 interface Mensagem {
   role: 'user' | 'assistant'
   content: string
 }
-function ler(body: unknown): { mensagens: Mensagem[]; contexto: string } | null {
-  const b = body as { mensagens?: unknown; contexto?: unknown }
+function ler(body: unknown): { mensagens: Mensagem[]; contexto: string; formato: boolean } | null {
+  const b = body as { mensagens?: unknown; contexto?: unknown; formato?: unknown }
   if (!Array.isArray(b?.mensagens) || typeof b.contexto !== 'string') return null
   const mensagens = b.mensagens
     .slice(-16)
     .filter((m) => (m?.role === 'user' || m?.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
     .map((m) => ({ role: m.role, content: m.content.slice(0, 3000) }))
   if (mensagens.at(-1)?.role !== 'user') return null
-  return { mensagens, contexto: b.contexto.slice(0, 14_000) }
+  return { mensagens, contexto: b.contexto.slice(0, 14_000), formato: b.formato === 1 }
 }
 
 Deno.serve(async (req) => {
@@ -200,7 +213,7 @@ Deno.serve(async (req) => {
         r.texto = 'Ainda não fiz nada. Diz-me outra vez, com um pouco mais de detalhe.'
     }
     if (!r.ok) return answer(r.status === 429 ? 429 : 502, { erro: r.status === 429 ? 'limite_geral' : 'modelo' })
-    return answer(200, { texto: r.texto, accoes: r.accoes })
+    return answer(200, { texto: pedido.formato ? r.texto : simples(r.texto), accoes: r.accoes })
   } catch (e) {
     console.error('chat', (e as Error).name)
     return answer(504, { erro: 'demora' })

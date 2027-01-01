@@ -82,13 +82,13 @@ Com conta, cada anexo pode ter até 50 MB.
 
 O separador «Falar» só envia mensagens com conta e depois de a pessoa o ligar. A chave da OpenRouter existe apenas no servidor.
 
-1. Publica as funções: `npx supabase functions deploy assistente` e `npx supabase functions deploy voz --no-verify-jwt` (a de voz confirma a sessão por si).
+1. Publica as funções: `npx supabase functions deploy assistente`, `npx supabase functions deploy falar` e `npx supabase functions deploy voz --no-verify-jwt` (a de voz confirma a sessão por si).
 2. No painel do Supabase, em *Edge Functions → Secrets*, cria `OPENROUTER_API_KEY`. Em alternativa, guarda-a no cofre (*Integrations → Vault*) com o mesmo nome. Nunca a ponhas em `.env` nem no repositório.
 
 - **Conversa:** `nemotron-3-ultra-550b-a55b`; se estiver em baixo, passa a `nemotron-3.5-super-vl` e depois a `nemotron-3.5-lightning`.
 - **Decisão:** `nemotron-3.5-decision-8b`. Se falhar, o assistente segue com todas as ferramentas ligadas.
 - **Voz:** `inworld-stt-1.5-realtime` transcreve; quem fala é a voz do próprio telemóvel.
-- **Limites:** 40 mensagens e 60 ligações de voz por pessoa e por dia. A conta grátis da OpenRouter tem 50 pedidos por dia **para toda a aplicação**.
+- **Limites:** 40 mensagens e 60 ligações de voz e 15 respostas com voz natural por pessoa e por dia. A conta grátis da OpenRouter tem 50 pedidos por dia **para toda a aplicação**.
 - **Acções:** o modelo só propõe; `src/features/assistente/accoes.ts` valida e executa no dispositivo. Nada é apagado de vez além de tarefas e memórias, e as mensagens abrem prontas para a pessoa enviar.
 
 ## Como está organizado
@@ -112,7 +112,7 @@ e2e            percursos no navegador
 
 ## Privacidade
 
-Não há telemetria nem publicidade. Só o assistente, depois de ligado pela pessoa, envia dados a terceiros (OpenRouter, NVIDIA e Inworld). Sem conta, nada sai do dispositivo. O histórico emocional está desligado por defeito; desligado, o estado de hoje também não é sincronizado. O texto de «Termos e privacidade» descreve o que a aplicação faz e **precisa de revisão jurídica** antes de um lançamento público.
+Não há telemetria nem publicidade. Só o assistente, depois de ligado pela pessoa, envia dados a terceiros (OpenRouter, NVIDIA, Inworld e HeyGen). Sem conta, nada sai do dispositivo. O histórico emocional está desligado por defeito; desligado, o estado de hoje também não é sincronizado. O texto de «Termos e privacidade» descreve o que a aplicação faz e **precisa de revisão jurídica** antes de um lançamento público.
 
 ## Licenças
 

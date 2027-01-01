@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useId } from 'react'
 import type { Mood } from '@/domain/types'
 import css from './ui.module.css'
 
@@ -101,9 +101,10 @@ const mouthPath = (m: number[]) => {
   return `M${p[0]} ${p[1]}C${p[2]} ${p[3]} ${p[4]} ${p[5]} ${p[6]} ${p[7]}L${p[8]} ${p[9]}`
 }
 const lidEnds = (cx: number, l: Look) => (cx < 100 ? [l.lidOut, l.lidIn] : [l.lidIn, l.lidOut])
-const lidPath = (cx: number, l: Look) => {
+/** O que se vê do olho: tudo o que fica abaixo da pálpebra. Recorta em vez de pintar, e serve sobre qualquer fundo. */
+const openPath = (cx: number, l: Look, shut = 0) => {
   const [a, b] = lidEnds(cx, l)
-  return `M${cx - 30} -4H${cx + 30}V${f(b!)}L${cx - 30} ${f(a!)}Z`
+  return `M${cx - 32} 68H${cx + 32}V${f(mix(b!, 68, shut))}L${cx - 32} ${f(mix(a!, 68, shut))}Z`
 }
 const linePath = (cx: number, l: Look) => {
   const [a, b] = lidEnds(cx, l)
@@ -161,14 +162,33 @@ const still = () =>
  * Rosto grande e vivo: olhos atentos e o sorriso da marca.
  * `at` aceita valores entre emoções, para acompanhar o dedo.
  */
-export function BigFace({ mood, at, size = 170 }: { mood: Mood; at?: number; size?: number }) {
+export function BigFace({
+  mood,
+  at,
+  size = 170,
+  shut,
+  gaze,
+}: {
+  mood: Mood
+  at?: number
+  size?: number
+  /** Fecha os olhos, ou deixa um só a espreitar. */
+  shut?: 'ambos' | 'um'
+  /** Para onde olha, de -1 a 1 em cada eixo. Sem isto, segue o dedo ou o rato. */
+  gaze?: { x: number; y: number }
+}) {
   const svg = useRef<SVGSVGElement>(null)
+  const id = useId()
   const goal = useRef<number>(at ?? mood)
   // O React desenha só o primeiro instante; daí em diante quem mexe é a animação.
   const [first] = useState(() => lookAt(mood))
   useEffect(() => {
     goal.current = at ?? mood
   }, [at, mood])
+  const wish = useRef({ shut, gaze })
+  useEffect(() => {
+    wish.current = { shut, gaze }
+  }, [shut, gaze])
 
   useEffect(() => {
     const el = svg.current
@@ -183,6 +203,7 @@ export function BigFace({ mood, at, size = 170 }: { mood: Mood; at?: number; siz
     let frame = 0
     let blinkAt = 1.4
     const look = { x: 0, y: 0, tx: 0, ty: 0, until: 0 }
+    const closed = [0, 0]
 
     const draw = (t: number) => {
       const l = lookAt(v)
@@ -196,7 +217,7 @@ export function BigFace({ mood, at, size = 170 }: { mood: Mood; at?: number; siz
       )
       mouth.setAttribute('d', mouthPath(l.mouth))
       let open = 1
-      if (!calm && t > blinkAt) {
+      if (!calm && t > blinkAt && !wish.current.shut) {
         const b = (t - blinkAt) / 0.17
         if (b >= 1) blinkAt = t + (Math.random() < 0.2 ? 0.12 : 2 + Math.random() * 2.6)
         else open = 1 - 0.92 * Math.sin(Math.PI * b)
@@ -206,10 +227,16 @@ export function BigFace({ mood, at, size = 170 }: { mood: Mood; at?: number; siz
         const gx = Math.max(-9, Math.min(9, i.x + look.x))
         const gy = Math.max(-9, Math.min(11, l.gaze + i.down * 0.5 + look.y))
         balls[n]!.setAttribute('transform', `translate(${f(cx + gx)} ${f(33 + gy)})scale(${f(l.pupil)})`)
-        const heavy = { ...l, lidOut: l.lidOut + i.down, lidIn: l.lidIn + i.down }
-        lids[n]!.setAttribute('d', lidPath(cx, heavy))
+        const c = closed[n]!
+        const heavy = {
+          ...l,
+          lidOut: mix(l.lidOut + i.down, 48, c),
+          lidIn: mix(l.lidIn + i.down, 48, c),
+          line: mix(l.line, 9, c),
+        }
+        lids[n]!.setAttribute('d', openPath(cx, heavy, c))
         lines[n]!.setAttribute('d', linePath(cx, heavy))
-        lines[n]!.setAttribute('stroke-width', f(l.line))
+        lines[n]!.setAttribute('stroke-width', f(heavy.line))
       })
       rays.forEach((r, n) => {
         const beat = calm ? 1 : 1 + 0.13 * Math.sin(t * 5 + n)
@@ -230,7 +257,14 @@ export function BigFace({ mood, at, size = 170 }: { mood: Mood; at?: number; siz
         speed += ((goal.current - v) * 110 - speed * 14.5) * dt
         v += speed * dt
       }
-      if (t > look.until) look.tx = look.ty = 0
+      const { shut: s, gaze: g } = wish.current
+      if (g) {
+        look.tx = g.x * 9
+        look.ty = g.y * 9
+      } else if (t > look.until) look.tx = look.ty = 0
+      const blind = still() ? 1 : 1 - Math.exp(-dt * 16)
+      closed[0]! += ((s ? 1 : 0) - closed[0]!) * blind
+      closed[1]! += ((s === 'ambos' ? 1 : 0) - closed[1]!) * blind
       const ease = 1 - Math.exp(-dt * 10)
       look.x += (look.tx - look.x) * ease
       look.y += (look.ty - look.y) * ease
@@ -274,12 +308,16 @@ export function BigFace({ mood, at, size = 170 }: { mood: Mood; at?: number; siz
       <g data-r="head">
         {EYES.map((cx) => (
           <g key={cx} data-r="eye" stroke="none">
-            <ellipse cx={cx} cy="33" rx="28" ry="30" fill="#fff" />
-            <g data-r="ball" transform={`translate(${cx} ${33 + first.gaze})`}>
-              <circle r="16.5" fill="#000" />
-              <circle cx="-7" cy="-7" r="6" fill="#fff" />
+            <clipPath id={`${id}-${cx}`}>
+              <path data-r="lid" d={openPath(cx, first)} />
+            </clipPath>
+            <g clipPath={`url(#${id}-${cx})`}>
+              <ellipse cx={cx} cy="33" rx="28" ry="30" fill="#fff" />
+              <g data-r="ball" transform={`translate(${cx} ${33 + first.gaze})`}>
+                <circle r="16.5" fill="#000" />
+                <circle cx="-7" cy="-7" r="6" fill="#fff" />
+              </g>
             </g>
-            <path data-r="lid" d={lidPath(cx, first)} fill="#FFD600" />
             <path data-r="line" d={linePath(cx, first)} stroke="#000" strokeWidth={first.line} />
           </g>
         ))}

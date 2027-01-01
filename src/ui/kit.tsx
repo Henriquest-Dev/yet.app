@@ -283,7 +283,7 @@ export function Field({
 }: FieldBase & InputHTMLAttributes<HTMLInputElement> & { end?: ReactNode; ref?: Ref<HTMLInputElement> }) {
   const id = useId()
   return (
-    <div className={css.field}>
+    <div className={css.field} data-campo>
       <label htmlFor={id} className={hideLabel ? 'so-leitor' : undefined}>
         {label}
       </label>
@@ -348,12 +348,15 @@ export function Password({
   ...rest
 }: { label: string; error?: string } & InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   const [show, setShow] = useState(false)
+  const [caps, setCaps] = useState(false)
   return (
     <Field
       label={label}
       error={error}
       ref={ref}
       type={show ? 'text' : 'password'}
+      hint={caps && !show ? 'Tens as maiúsculas ligadas.' : undefined}
+      onKeyUp={(e) => setCaps(e.getModifierState('CapsLock'))}
       {...rest}
       end={
         <button

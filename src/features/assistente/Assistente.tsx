@@ -8,12 +8,13 @@ import { hourIn } from '@/domain/calendar'
 import { CharacterPose } from '@/ui/brand'
 import { BigFace } from '@/ui/face'
 import { Icon } from '@/ui/icons'
-import { Button, ConfirmDialog, css, cx, LinkButton, Row, Screen, Sheet, Title } from '@/ui/kit'
+import { Button, Chips, ConfirmDialog, css, cx, LinkButton, Row, Screen, Sheet, Title } from '@/ui/kit'
 import { useToast } from '@/ui/toast'
 import { runCalls, type Card } from './accoes'
 import { buildContext, leftUndone, openTasks, taskWhen } from './contexto'
 import { ask, AssistantError, TROUBLE } from './servidor'
-import { hush, listen, say, type Ears } from './voz'
+import { Texto } from './Texto'
+import { chooseVoice, chosenVoice, hush, listen, say, VOICES, wakeVoice, type Ears } from './voz'
 import s from './assistente.module.css'
 
 interface Message {
@@ -76,7 +77,7 @@ function Ligar() {
     >
       <p className={s.fine}>
         Para te responder, o que me escreves ou dizes e um resumo das tuas metas e tarefas seguem para serviços de
-        inteligência artificial (OpenRouter, NVIDIA e Inworld), que podem guardar as conversas. Não me contes
+        inteligência artificial (OpenRouter, NVIDIA, Inworld e HeyGen), que podem guardar as conversas. Não me contes
         palavras-passe nem segredos. Podes desligar quando quiseres.
       </p>
     </Intro>
@@ -133,7 +134,7 @@ function Conversa() {
 
   /** Envia, executa o que for pedido e devolve a frase a ler em voz alta. */
   const send = useCallback(
-    async (raw: string, spoken = false): Promise<string> => {
+    async (raw: string, spoken = false, other = ''): Promise<string> => {
       const said = raw.trim()
       if (!said || latest.current.busy || !latest.current.list) return ''
       const before = latest.current.list.filter((m) => !m.failed)
@@ -151,7 +152,7 @@ function Conversa() {
           })),
           // A transcrição engana-se: mais vale perguntar do que agir sobre uma frase sem sentido.
           spoken
-            ? `A última mensagem foi ditada e pode ter erros de transcrição. Se não fizer sentido, pergunta antes de agir.\n${ctx.text}`
+            ? `A última mensagem foi ditada e pode ter erros de transcrição.${other ? ` Outra leitura da mesma frase: «${other.slice(0, 600)}». Usa a que fizer mais sentido.` : ''} Se nenhuma fizer sentido, pergunta antes de agir.\n${ctx.text}`
             : ctx.text,
         )
         const { cards, problems } = await runCalls(r.accoes, { d: latest.current.d, ctx })
@@ -266,7 +267,15 @@ function Conversa() {
             <Icon name="cima" />
           </button>
         ) : (
-          <button type="button" className={s.go} aria-label="Conversar por voz" onClick={() => setVoice(true)}>
+          <button
+            type="button"
+            className={s.go}
+            aria-label="Conversar por voz"
+            onClick={() => {
+              wakeVoice()
+              setVoice(true)
+            }}
+          >
             <Icon name="microfone" />
           </button>
         )}
@@ -348,10 +357,10 @@ function Conversa() {
 function Bubble({ m, onRetry }: { m: Message; onRetry?: () => void }) {
   return (
     <div className={cx(s.turn, m.from === 'eu' && s.mine)}>
-      <p className={s.bubble}>
+      <div className={s.bubble}>
         <span className="so-leitor">{m.from === 'eu' ? 'Tu: ' : 'Yet.: '}</span>
-        {m.text}
-      </p>
+        {m.from === 'eu' ? m.text : <Texto text={m.text} />}
+      </div>
       {m.cards?.map((c, i) =>
         c.href ? (
           <a key={i} className={cx(css.row, s.card)} href={c.href} target="_blank" rel="noreferrer">
@@ -390,34 +399,43 @@ const PHASE: Record<Phase, string> = {
   parado: 'A conversa parou.',
 }
 /** Conversa por voz: ouve, trata e responde em voz alta, até a pessoa terminar. */
-function Voz({ send, onClose }: { send: (t: string, spoken: boolean) => Promise<string>; onClose: () => void }) {
+function Voz({
+  send,
+  onClose,
+}: {
+  send: (t: string, spoken: boolean, other?: string) => Promise<string>
+  onClose: () => void
+}) {
   const box = useRef<HTMLDialogElement>(null)
   const face = useRef<HTMLButtonElement>(null)
   const ears = useRef<Ears | null>(null)
   const [phase, setPhase] = useState<Phase>('ligar')
   const [words, setWords] = useState('')
   const [round, setRound] = useState(0)
+  const [picking, setPicking] = useState(() => !chosenVoice())
   useEffect(() => {
     const el = box.current
     if (el && !el.open) el.showModal()
     return () => el?.close()
-  }, [])
+  }, [picking])
   useEffect(() => {
+    if (picking) return
     let over = false
+    const pulse = (n: number, k: number) => face.current?.style.setProperty('--nivel', String(1 + n * k))
     const hear = () => {
       if (over) return
       setPhase('ouvir')
       ears.current?.mute(false)
     }
-    const answer = async (t: string) => {
+    const answer = async (t: string, other?: string) => {
       ears.current?.mute(true)
       setWords(t)
       setPhase('pensar')
-      const reply = await send(t, true)
+      const reply = await send(t, true, other)
       if (over) return
       setWords(reply)
       setPhase('falar')
-      await say(reply)
+      await say(reply, (n) => pulse(n, 0.09))
       if (over) return
       setWords('')
       hear()
@@ -425,8 +443,8 @@ function Voz({ send, onClose }: { send: (t: string, spoken: boolean) => Promise<
     void listen({
       ready: () => (ears.current ? hear() : setPhase('ouvir')),
       text: setWords,
-      turn: (t) => void answer(t),
-      level: (n) => face.current?.style.setProperty('--nivel', String(1 + n * 0.16)),
+      turn: (t, other) => void answer(t, other),
+      level: (n) => pulse(n, 0.16),
       trouble: (t) => {
         if (over) return
         setWords(TROUBLE[t])
@@ -453,7 +471,8 @@ function Voz({ send, onClose }: { send: (t: string, spoken: boolean) => Promise<
       ears.current = null
       hush()
     }
-  }, [send, round])
+  }, [send, round, picking])
+  if (picking) return <Escolher box={box} onClose={onClose} onDone={() => setPicking(false)} />
   return (
     <dialog
       ref={box}
@@ -494,6 +513,64 @@ function Voz({ send, onClose }: { send: (t: string, spoken: boolean) => Promise<
         <Button look="black" icon="fechar" onClick={onClose}>
           Terminar
         </Button>
+        <LinkButton
+          onClick={() => {
+            setWords('')
+            setPhase('ligar')
+            setPicking(true)
+          }}
+        >
+          Mudar a voz
+        </LinkButton>
+      </div>
+    </dialog>
+  )
+}
+
+/** A voz escolhe-se uma vez. É aqui que a pessoa fica a saber para onde vai o texto das respostas. */
+function Escolher({
+  box,
+  onClose,
+  onDone,
+}: {
+  box: React.RefObject<HTMLDialogElement | null>
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [voice, setVoice] = useState(() => chosenVoice() ?? 'nadine')
+  return (
+    <dialog
+      ref={box}
+      className={cx(s.voice, css.sol)}
+      aria-label="Escolher a voz"
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+    >
+      <h2 className={s.phase}>Com que voz falo contigo?</h2>
+      <div className={cx(s.face, s.middle)}>
+        <BigFace mood={4} size={150} />
+      </div>
+      <div className={s.pick}>
+        <Chips label="Voz" value={voice} onChange={setVoice} options={VOICES} />
+        <p className={s.fine}>
+          As vozes com nome são feitas pela HeyGen, que recebe o texto das respostas. Com a voz do telemóvel, esse texto
+          não segue para lá.
+        </p>
+      </div>
+      <div className={css.stackS}>
+        <Button
+          icon="microfone"
+          onClick={() => {
+            wakeVoice()
+            chooseVoice(voice)
+            onDone()
+          }}
+        >
+          Começar a falar
+        </Button>
+        <LinkButton onClick={onClose}>Agora não</LinkButton>
       </div>
     </dialog>
   )

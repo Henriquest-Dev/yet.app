@@ -5,7 +5,9 @@ import type { Data } from '@/app/data'
 import { dueNotes, upcomingReminders } from '@/domain/reminding'
 import { runCalls } from './accoes'
 import { buildContext, leftUndone } from './contexto'
-import { turnTaker } from './voz'
+import { blocksOf } from './Texto'
+import { strengthOf } from '@/features/entrada/Acesso'
+import { plain, turnTaker } from './voz'
 
 const today = '2026-12-26'
 const load = async (): Promise<Data> => ({
@@ -131,7 +133,42 @@ describe('assistente', () => {
     expect(turn).not.toHaveBeenCalled()
     t.final('de comprar pão')
     vi.advanceTimersByTime(1000)
-    expect(turn.mock.calls).toEqual([['Lembra-me de comprar pão']])
+    expect(turn.mock.calls).toEqual([['Lembra-me de comprar pão', undefined]])
     vi.useRealTimers()
+  })
+})
+
+describe('texto do Yet.', () => {
+  it('reconhece títulos, listas e parágrafos, e deixa o resto como texto', () => {
+    expect(blocksOf('### Hoje\n- **Inglês** às 18:00\n- Ler\n\n1. Abrir\n2) Gravar\n\nVamos?\nJá.')).toEqual([
+      { kind: 'titulo', text: 'Hoje' },
+      { kind: 'lista', ordered: false, items: ['**Inglês** às 18:00', 'Ler'] },
+      { kind: 'lista', ordered: true, items: ['Abrir', 'Gravar'] },
+      { kind: 'texto', text: 'Vamos?\nJá.' },
+    ])
+    expect(blocksOf('**Hoje:**\n<b>olá</b>')).toEqual([
+      { kind: 'titulo', text: 'Hoje' },
+      { kind: 'texto', text: '<b>olá</b>' },
+    ])
+  })
+  it('em voz alta não se ouvem as marcas', () => {
+    expect(plain('### Hoje\n- **Inglês** às 18:00\n- Ler 🙂')).toBe('Hoje. Inglês às 18:00. Ler')
+  })
+  it('voz: entrega também a outra leitura da frase, quando é diferente', () => {
+    vi.useFakeTimers()
+    const turn = vi.fn()
+    const t = turnTaker(() => {}, turn, 1000)
+    t.partial('Lembra-me amanhã de ligar à avó')
+    t.final('Lembro-me bem de ligar')
+    vi.advanceTimersByTime(1000)
+    expect(turn).toHaveBeenLastCalledWith('Lembro-me bem de ligar', 'Lembra-me amanhã de ligar à avó')
+    t.partial('Olá')
+    t.final('Olá')
+    vi.advanceTimersByTime(1000)
+    expect(turn).toHaveBeenLastCalledWith('Olá', undefined)
+    vi.useRealTimers()
+  })
+  it('palavra-passe: as óbvias ficam em baixo', () => {
+    expect(['curta', '12345678', 'password1', 'gatoazul', 'gato azul dorme'].map(strengthOf)).toEqual([0, 1, 1, 1, 3])
   })
 })

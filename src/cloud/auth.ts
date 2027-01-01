@@ -53,6 +53,7 @@ const REFUSED: Record<string, string> = {
   existe: 'Já existe uma conta com este email. Experimenta entrar.',
   email: 'Este email não parece completo.',
   palavra_passe: 'Escolhe uma palavra-passe diferente e mais forte.',
+  divulgada: 'Esta palavra-passe já apareceu em fugas de dados. Escolhe outra, só tua.',
   muitos: 'Foram muitos pedidos seguidos. Tenta outra vez daqui a pouco.',
 }
 /** A conta fica pronta na hora: o servidor cria-a já confirmada e a pessoa entra logo a seguir. */

@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright'
 import { cloud, demo, expect, firstGoal, signUp, skipMood, test } from './base'
 import { DEMO } from '../playwright.config'
 
@@ -188,6 +189,25 @@ test('sem conta não se entra, e criar conta não pede código', async ({ page }
   await expect(page).toHaveURL(/ponto-de-partida/)
   await page.goto('/metas')
   await expect(page.getByText('Falar inglês').first()).toBeVisible()
+})
+
+test('login: erro explicado, e o site recusa código injectado', async ({ page }) => {
+  await cloud(page)
+  await page.goto('/entrar')
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByText('Escreve o teu email.')).toBeVisible()
+  await page.getByLabel('Email').fill('ana@yet.invalid')
+  await page.getByLabel('Palavra-passe', { exact: true }).fill('uma-palavra-longa')
+  await page.getByRole('button', { name: 'Mostrar palavra-passe' }).click()
+  await expect(page.getByLabel('Palavra-passe', { exact: true })).toHaveAttribute('type', 'text')
+  const csp = (await page.request.get('/entrar')).headers()['content-security-policy']
+  expect(csp).toContain("script-src 'self';")
+  expect(csp).toContain("frame-ancestors 'none'")
+  // @ts-expect-error: o axe traz os tipos de outra versão do Playwright
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map((v) => v.id)).toEqual([])
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page).toHaveURL(/hoje|inicio|\/$/)
 })
 
 test('recuperar a palavra-passe usa a ligação do email, sem código', async ({ page }) => {

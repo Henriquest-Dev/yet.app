@@ -38,6 +38,7 @@ test.afterAll(() => {
   server.close()
   rmSync(dir, { recursive: true, force: true })
 })
+test.describe.configure({ mode: 'serial' })
 test.use({ baseURL: 'http://localhost:4183' })
 
 test('uma versão nova espera pelo fim da sessão e guarda os dados', async ({ page }) => {
@@ -59,4 +60,16 @@ test('uma versão nova espera pelo fim da sessão e guarda os dados', async ({ p
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Actualizar' }).click()])
   await expect(page.getByRole('heading', { name: 'Olá, Ana.' })).toBeVisible()
   expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)).toBe(false)
+})
+
+test('uma versão já descarregada entra sozinha ao abrir', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  writeFileSync(join(dir, 'sw.js'), readFileSync(join(dir, 'sw.js'), 'utf8') + '\n// outra versão')
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())!.update())
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)
+  await page.reload()
+  await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting)
+  await expect(page.getByRole('button', { name: 'Começar' })).toBeVisible()
 })

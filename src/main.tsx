@@ -22,8 +22,11 @@ async function start() {
     </StrictMode>,
   )
   if (NATIVE) return void watchBack()
+  // Já descarregada numa visita anterior e à espera: ao abrir ainda não há nada a meio, e entra sozinha.
+  const waiting = !!(await navigator.serviceWorker?.getRegistration().catch(() => undefined))?.waiting
   const update = registerSW({
     onNeedRefresh() {
+      if (waiting && performance.now() < 4000) return void update(true)
       window.yetUpdate = () => void update(true)
       dispatchEvent(new Event('yet:actualizar'))
     },

@@ -2,11 +2,18 @@ import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 
 // O endereço pode ter uma pasta (GitHub Pages) ou ser a raiz de um domínio.
 const base = process.env.VITE_BASE || '/'
 
+// Os percursos correm com as mesmas regras de segurança do site; só muda o servidor, que ali é fictício.
+const csp = /Content-Security-Policy: (.+)/
+  .exec(readFileSync('public/_headers', 'utf8'))![1]!
+  .replaceAll('wogtwvnnswndzrclphyt', 'teste')
+
 export default defineConfig({
+  preview: { headers: { 'Content-Security-Policy': csp } },
   base,
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   plugins: [
